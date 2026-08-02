@@ -1,6 +1,6 @@
 # SPIONvsXRay
 
-**Can superparamagnetic iron-oxide nanoparticles (SPIONs) be seen in CT?**
+**Can superparamagnetic iron-oxide nanoparticles (SPIONs) be seen in C-arm CT?**
 
 A fully reproducible, **CONRAD-native** simulation study of the X-ray absorption
 and cone-beam CT reconstruction of iron-oxide nanoparticles at realistic
