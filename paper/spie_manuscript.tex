@@ -10,10 +10,10 @@
 \graphicspath{{figures/}}
 
 % Tighten float/caption spacing to keep the paper within the SPIE page target.
-\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
-\setlength{\floatsep}{5pt plus 2pt minus 2pt}
-\setlength{\intextsep}{5pt plus 2pt minus 2pt}
-\setlength{\abovecaptionskip}{3pt}
+\setlength{\textfloatsep}{3pt plus 1pt minus 1pt}
+\setlength{\floatsep}{3pt plus 1pt minus 1pt}
+\setlength{\intextsep}{3pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
 \setlength{\belowcaptionskip}{0pt}
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.9}
@@ -144,10 +144,9 @@ The PAA coating is low-$Z$ ($\mathrm{C/H/O}$) and essentially water-equivalent, 
 it is negligible for the X-ray attenuation; we still include its mass so the
 reported particle concentration is honest.
 
-We keep two concentrations distinct throughout. The iron concentration
-$c_{\mathrm{Fe}}$ (mg~Fe/ml) drives the attenuation, while the whole-particle
-concentration $c_{\mathrm{NP}}$ (mg~SPION/ml) is derived from it through the coating
-fraction. From an iron concentration we recover the whole-particle concentration by
+We keep two concentrations distinct. The iron concentration $c_{\mathrm{Fe}}$
+(mg~Fe/ml) drives the attenuation, and the whole-particle concentration
+$c_{\mathrm{NP}}$ (mg~SPION/ml) follows through the coating fraction,
 \begin{equation}
 c_{\mathrm{NP}} = \frac{c_{\mathrm{Fe}}}{0.724\,(1-\varphi)},
 \label{eq:cnp}
@@ -182,15 +181,15 @@ $6\,\mathrm{mg}$ dose gives $c_{\mathrm{Fe}}=0.54\,\mathrm{mg\,Fe/ml}$, and even
 top of the sweep is only about $1\,\mathrm{mg\,Fe/ml}$: by design, we model the
 diluted delivered dose in the tumor, not the concentrated vial.
 
-The material attenuation is taken from CONRAD's database. As a cross-check, the
-magnetite mass attenuation agrees with an independent NIST-based model to five
-decimals, so the physics underlying every result is validated. At a representative
+The material attenuation is taken from CONRAD's database, and as a cross-check the
+magnetite mass attenuation matches an independent NIST-based model to five decimals.
+At a representative
 $60\,\mathrm{keV}$, $1\,\mathrm{mg\,Fe/ml}$ raises the attenuation by only about
 $6.7\,\mathrm{HU}$, which sets the scale of the study. The iron K-edge sits at
 $7.1\,\mathrm{keV}$, far below the diagnostic range, so there is no edge to exploit.
-Figure~\ref{fig:physics} shows the linear attenuation of soft tissue, cortical bone,
-and iron-loaded tumor, and where the iron contrast lives in
-energy.
+Figure~\ref{fig:physics} shows the linear attenuation of soft tissue and iron-loaded
+tumor against the C-arm spectra, and how the iron contrast scales with energy and
+concentration.
 
 \begin{table}[ht]
 \caption{Nanoparticle composition (E1). The whole particle is a magnetite core plus
@@ -206,11 +205,11 @@ follows Eq.~\eqref{eq:cnp}.}
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.62\linewidth]{fig_physics.pdf}
-\caption{Physics of iron contrast (E1). Left: linear attenuation versus energy for
-soft tissue, cortical bone, and iron-loaded tumor. Iron has no usable K-edge
-($7.1\,\mathrm{keV}$); the excess attenuation is photoelectric and concentrated at
-low energy. Right: per-energy iron contrast through the phantom, motivating a soft
-spectrum and low-energy PCD bins.}
+\caption{Physics of iron contrast (E1). (a)~Linear attenuation versus energy for soft
+tissue and iron-loaded tumor ($+1$, $+10\,\mathrm{mg\,Fe/ml}$), with the optimum and
+baseline C-arm spectra overlaid (right axis); iron has no usable K-edge
+($7.1\,\mathrm{keV}$) and its excess attenuation is photoelectric, at low energy.
+(b)~Monoenergetic iron $\Delta$HU versus concentration at $40/60/80\,\mathrm{keV}$.}
 \label{fig:physics}
 \end{figure}
 
@@ -225,16 +224,16 @@ added to the tissue matrix by the mixture rule, so a zero-iron insert equals
 background exactly. Because the soft tissue is a water-equivalent body material,
 the zero-iron baseline stays clean. The tumor is an $8\,\mathrm{cm}^3$
 sphere ($r=12.4\,\mathrm{mm}$), and the reconstruction field of view is
-$20\,\mathrm{cm}$. Figure~\ref{fig:phantom} shows an axial slice and an example
-EID/PCD reconstruction.
+$20\,\mathrm{cm}$. Figure~\ref{fig:phantom} shows example EID and PCD reconstructions,
+noise-free and with one noise realization.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.5\linewidth]{fig_phantom_recon.pdf}
-\caption{Digital phantom and reconstruction. Left: axial slice of the
-rabbit-scale phantom (soft-tissue cylinder, iron-concentration inserts on a ring,
-cortical-bone rod). Center/right: example EID and PCD reconstructions through the
-fan-beam short-scan pipeline.}
+\caption{Digital phantom and reconstruction (Study~A, $10^{9}\,\mathrm{cells/cm}^3$,
+high dose, optimum spectrum, iron window $[-20,20]\,\mathrm{HU}$). Top: noise-free EID
+and PCD reconstructions of the cylinder with its ring of iron inserts (labels in
+mg~Fe/ml). Bottom: one noise realization each; the cortical-bone rod is omitted here.}
 \label{fig:phantom}
 \end{figure}
 
@@ -421,20 +420,20 @@ loading-by-density grid and Table~\ref{tab:thresh} the detection thresholds.
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.56\linewidth]{fig_studyA_cnr.pdf}
-\caption{Study~A detectability. Iron $\Delta$HU (left) and CNR (right) versus
-in-tumor iron concentration for EID and PCD, with the Rose $3$ and $5$ lines. The
-shaded band spans the three tumor cell densities
-($10^8$--$10^9\,\mathrm{cells/cm}^3$); it shows that visibility is dominated by cell
-density.}
+\caption{Study~A detectability. Iron CNR versus in-tumor iron concentration for EID
+and PCD (filled = high dose, open = low dose), with the Rose $\mathrm{CNR}=5$ line.
+The shaded band spans the three tumor cell densities
+($10^8$--$10^9\,\mathrm{cells/cm}^3$) for SPION~I fresh; it shows that visibility is
+dominated by cell density.}
 \label{fig:cnr_a}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.42\linewidth]{fig_density_montage.pdf}
-\caption{Study~A cell-density montage. Reconstructions of the iron-loaded tumor at
-increasing tumor cell density
-($10^8 \to 3\times10^8 \to 10^9\,\mathrm{cells/cm}^3$), at fixed cellular loading.}
+\caption{Study~A cell-density montage. EID (top) and PCD (bottom) reconstructions of
+the iron-loaded phantom at increasing tumor cell density
+($10^8 \to 3\times10^8 \to 10^9\,\mathrm{cells/cm}^3$); bone omitted for display.}
 \label{fig:density}
 \end{figure}
 
@@ -498,17 +497,18 @@ per-voxel vessel count adds texture that averages out over the ROI, so the ROI-m
 detectability tracks the total delivered iron, as in Study~A. At high dose
 the ROI-mean CNR crosses the Rose $5$ line at a vessel-local level of
 $5\,\mathrm{mg\,Fe/ml}$ (EID) and $7\,\mathrm{mg\,Fe/ml}$ (PCD); at low dose at
-$13$ (EID) and $11\,\mathrm{mg\,Fe/ml}$ (PCD). Figure~\ref{fig:studyb} shows that
-vascular uptake is CT-indistinguishable from homogeneous uptake at realistic
-resolution.
+$13$ (EID) and $11\,\mathrm{mg\,Fe/ml}$ (PCD). The Study~B CNR curves
+(Fig.~\ref{fig:studyb}) cross the Rose~$5$ line at these levels, confirming that
+vascular uptake is CT-indistinguishable from homogeneous uptake at the same total dose.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.42\linewidth]{fig_studyB.pdf}
-\caption{Study~B, vascular uptake. The ROI-mean iron concentration is invariant
-(mass conservation), while the per-voxel peak approaches the resolved tenfold value
-only as the voxel shrinks toward the $150\,\mu\mathrm{m}$ vessel size. At the
-$0.5\,\mathrm{mm}$ CT voxel the vessels are unresolved.}
+\caption{Study~B, fresh vascular injection (high dose). ROI-mean iron CNR versus
+vessel-local iron concentration for EID and PCD, at the E2 optimum and the
+$90\,\mathrm{kVp}$ baseline, with the Rose $\mathrm{CNR}=5$ line. The $0.5\,\mathrm{mm}$
+voxel cannot resolve the $150\,\mu\mathrm{m}$ vessels, so detectability tracks the
+ROI-mean iron, as in Study~A.}
 \label{fig:studyb}
 \end{figure}
 
@@ -521,17 +521,17 @@ Averaged over the Study~A grid (bone off), the PCD CNR is about $1.15\times$ the
 at the optimum and $1.25\times$ at the baseline (mean $\approx1.2\times$), because the
 softer optimum lifts the EID more and narrows the relative gap. The per-bin pre-sum
 variant gives essentially no gain ($\sim1.0\times$) and is noisier, so it is not used.
-Figure~\ref{fig:pcd} shows where the iron contrast lives in energy and the
-re-optimized bin thresholds, and the gain sits in a band that receives few transmitted
-photons.
+Figure~\ref{fig:pcd} shows the realized PCD/EID CNR ratio per configuration for both
+spectra, with the gain dipping below one where the low-energy bin is photon-starved.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=0.46\linewidth]{fig_eid_vs_pcd.pdf}
-\caption{EID versus PCD. Per-energy iron detectability through the phantom, with the
-re-optimized three-bin PCD thresholds ($10/37.5/47.5/70\,\mathrm{keV}$). The contrast
-lives where transmitted photons are scarce, which limits the realized PCD gain to
-about $1.2\times$ EID.}
+\caption{Photon-counting CNR gain over energy integration (bone off, high dose).
+Realized PCD/EID iron-CNR ratio per configuration across Study~A and Study~B, at the E2
+optimum and the $90\,\mathrm{kVp}$ baseline. The gain averages about $1.15\times$ at the
+soft optimum and $1.25\times$ at the baseline, dipping below one where the low-energy
+bin is photon-starved.}
 \label{fig:pcd}
 \end{figure}
 
@@ -632,7 +632,7 @@ polyacrylic acid coated magnetic nanoparticle clusters for biomedical
 applications,'' \emph{Ultrasonics Sonochemistry} \textbf{130}, 107876 (2026).
 \href{https://doi.org/10.1016/j.ultsonch.2026.107876}{doi:10.1016/j.ultsonch.2026.107876}
 \bibitem{Rose} A.~Rose, \emph{Vision: Human and Electronic}, Plenum Press, New York
-(1973). ISBN 978-0-306-30732-2
+(1973). ISBN 978-0-306-30732-4
 \bibitem{Willemink2018} M.~J.~Willemink et al., ``Photon-counting CT: technical
 principles and clinical prospects,'' \emph{Radiology} \textbf{289}(2), 293--312
 (2018). \href{https://doi.org/10.1148/radiol.2018172656}{doi:10.1148/radiol.2018172656}
