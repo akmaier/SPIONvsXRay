@@ -23,10 +23,6 @@
 \setcounter{bottomnumber}{2}
 \setcounter{totalnumber}{6}
 
-% Visible placeholder marker for first-draft results still to be filled in.
-% (Rendered in the PDF so gaps are obvious; grep "TODO" to find them.)
-\newcommand{\TODO}[1]{\textbf{[TODO: #1]}}
-\newcommand{\NUM}{\textbf{[--]}}
 
 \title{Can superparamagnetic iron-oxide nanoparticles be seen in C-arm CT?}
 
@@ -51,598 +47,235 @@ Otorhinolaryngology, Head and Neck Surgery, Universit\"atsklinikum Erlangen, Ger
 
 % =====================================================================
 \begin{abstract}
-Superparamagnetic iron-oxide nanoparticles (SPIONs) are used for magnetic drug
-targeting, hyperthermia, and cell tracking, but a simple question is often left open:
-can the deposited iron be seen in a computed tomography (CT) scan? We answer this by
-simulation, starting from a real magnetite SPION formulation and building a
-delivered-mass dose model in which a fixed particle mass is spread through an
-$8\,\mathrm{cm}^3$ tumor. At realistic loading this leaves only a fraction of a
-milligram of iron per milliliter, about ten times below the iodine concentration used for CT enhancement, and
-because iron has no usable K-edge in the diagnostic range its contrast is purely
-photoelectric and lives at low energy. We simulate the whole particle -- a magnetite
-core plus a polyacrylic-acid coating -- with the coating fraction taken per
-formulation from their thermogravimetry. We simulate a C-arm angiography
-system with a fan-beam short scan, Parker weighting, cosine and Shepp-Logan filtering,
-a distance-weighted backprojector, and an always-on water beam-hardening precorrection.
-We compare an energy-integrating detector (EID) with a photon-counting detector (PCD),
-optimizing the tube voltage, aluminum filtration, and PCD energy bins for iron, and
-we score detectability by iron $\Delta$HU, contrast-to-noise ratio (CNR), and the Rose
-criterion. We study homogeneous cellular uptake and vascular delivery, and verify in
-three dimensions on rabbit anatomy. The optimum is a soft $70\,\mathrm{kVp}$ beam with
-$1\,\mathrm{mm}$ of added aluminum, where the photon-counting detector reaches up to
-about $1.2\times$ the EID iron CNR (its ideal-observer limit); the lowest detectable
-iron at the Rose criterion is about $0.5\,\mathrm{mg\,Fe/ml}$.
-Overall, SPIONs sit near the CT detection limit at realistic load, and tumor cell
-density is the dominant factor for visibility.
+Superparamagnetic iron-oxide nanoparticles (SPIONs) carry drugs to a tumor under magnetic guidance. We investigate whether C-arm computed tomography (CT) can reveal the deposited iron so that the physician can verify delivery during the intervention. We model the whole particle, including the magnetite core and its polyacrylic acid coating, and use published data on cellular iron loading. For the C-arm acquisition, we simulate a fan-beam short scan with water beam-hardening precorrection. We compare an energy-integrating detector (EID), as used in C-arm systems today, with a photon-counting detector (PCD) under investigation for these systems. The PCD allows us to give more weight to low-energy photons, for which the iron contrast is highest. In addition, we optimize the tube voltage, aluminum filtration, and PCD energy bins for iron. We measure the contrast-to-noise ratio (CNR) of the entire insert in one scan and apply the Rose criterion (CNR $\ge5$). A soft beam of $70\,\mathrm{kVp}$ with $1\,\mathrm{mm}$ of added aluminum gives the highest CNR. At high dose, the detection limit is $0.45\,\mathrm{mg\,Fe/ml}$ for the PCD and $0.55\,\mathrm{mg\,Fe/ml}$ for the EID. The PCD improves the CNR by a factor of about $1.2$. Our reference dose of $6\,\mathrm{mg}$ particles corresponds to $0.35$--$0.46\,\mathrm{mg\,Fe/ml}$, depending on the coating, and hence only just reaches the limit of the PCD. Tumor cell density has the greatest influence on visibility. Furthermore, a cone-beam simulation in rabbit anatomy confirms the iron signal in three dimensions.
 \end{abstract}
 
-\keywords{SPION, iron oxide nanoparticles, computed tomography, photon counting,
+\keywords{SPION, iron oxide nanoparticles, C-arm CT, photon counting,
 detectability, contrast-to-noise ratio, spectral optimization, simulation}
 
 % =====================================================================
 \section{INTRODUCTION}
 \label{sec:intro}
 
-Superparamagnetic iron-oxide nanoparticles (SPIONs) are used in many nanomedical
-applications, such as Magnetic Drug Targeting (MDT), Magnetic Hyperthermia, cell
-labeling for tracking, and Magnetic Resonance Imaging (MRI). The SPIONs our study is
-based on are taken from Heinen et al.\cite{Heinen2026}: polyacrylic-acid (PAA)-coated
-magnetite ($\mathrm{Fe_3O_4}$) clusters. The cores are about $8$ and $12\,\mathrm{nm}$,
-and they assemble into hydrodynamic clusters of about $70$--$250\,\mathrm{nm}$.
+Magnetic drug targeting can only be effective if enough particles reach the tumor. In this approach, superparamagnetic iron-oxide nanoparticles (SPIONs) carry a drug through a tumor-supplying artery, and an external magnet holds them in the tumor. Tietze et al.\cite{Tietze2013} studied this approach in tumor-bearing rabbits. We are interested in verifying delivery during the intervention, while the physician can still adjust or repeat the injection.
 
-A clinical question follows: once these particles reach a target, can we simply see
-them in a routine CT scan? The answer matters for dose planning, for reading
-incidental findings, and most of all for image-guided delivery, where one wants to
-confirm that particles reached the target without a second imaging
-modality\cite{Maier2019}.
+SPIONs are also used in magnetic hyperthermia, cell labeling, and magnetic resonance imaging (MRI). MRI is sensitive to SPIONs, but an MRI scanner is usually unavailable in the angiography room. By the time we transfer the patient and obtain the MRI result, it is too late to correct the delivery. In contrast, the C-arm system used to guide the catheter is already in the room. Furthermore, it can acquire a CT-like volume. If we can see the deposited iron in this volume, the physician can check delivery immediately.
 
-At first sight the iron oxide looks promising, because it is denser and higher in
-atomic number than soft tissue, although iron's atomic number ($Z=26$) is still modest
-compared with iodine. The problem is the amount, since at realistic loading the
-delivered iron mass is small: a few milligrams of particles spread through a
-cubic-centimeter tumor leave only tenths of a milligram of iron per milliliter,
-roughly ten times below the iodine concentrations that give comfortable CT
-enhancement. Whether this relatively low amount of iron raises the signal above image
-noise is therefore not obvious.
+Whether we can detect the small amount of iron deposited in the tumor is unclear. Iron has a higher atomic number than soft tissue and increases X-ray attenuation. Yet, a few milligrams of particles in a tumor of several cubic centimeters yield only tenths of a milligram of iron per milliliter. This is roughly a factor of ten below the iodine concentrations used for CT enhancement. In addition, we cannot use the K-edge of iron at $7.1\,\mathrm{keV}$, as it lies far below the diagnostic energy range. Iron contrast is predominantly photoelectric and decreases rapidly with increasing photon energy.
 
-The physics is also unhelpful. Iron has a K-edge at $7.1\,\mathrm{keV}$, far below
-the diagnostic window, so there is no K-edge jump to exploit as there is for iodine or
-gadolinium. The iron contrast is purely photoelectric, which means it is strongest at
-low energy and fades quickly as energy rises. This shapes every result: a soft
-spectrum helps, a hard spectrum hurts, and photon counting can only help where
-low-energy photons survive the body.
+The energy-integrating detectors (EIDs) in current C-arm systems give considerable weight to high-energy photons. Yet, iron contrast is strongest at low photon energies. A photon-counting detector (PCD) allows us to give these photons more weight. Hence, we investigate how much photon counting can improve the visibility of SPIONs in C-arm CT. Photon counting is already established in diagnostic CT\cite{Willemink2018,Goldmann2026}. Moreover, Ahmad et al.\cite{Ahmad2017} evaluated a PCD on a C-arm angiography system. Faby et al.\cite{Faby2015} studied spectral CT for iodine in simulations, and De~Man et al.\cite{DeMan2007} provided simulation tools for system design. To our knowledge, no study has quantified the visibility of SPIONs in C-arm CT for both detector types.
 
-Despite a large SPION literature and a surge of interest in photon-counting
-CT\cite{Willemink2018,Faby2015,DeMan2007,Goldmann2026},
-there is still little quantitative simulation of SPION CT detectability across modern
-detectors, and we address this gap. Our contributions are: (i) a delivered-mass dose
-model tied to a real magnetite SPION formulation, with a whole-particle material
-model and a per-formulation coating fraction from thermogravimetry; (ii) a
-spectrum-and-detector optimization of tube voltage, aluminum filter, and PCD energy
-bins for iron; (iii) two biological uptake models -- homogeneous cellular uptake and
-vascular fresh injection -- grounded in the published cellular loading; and
-(iv) a 3D cone-beam verification on real rabbit anatomy. The full pipeline is open
-source at \url{https://github.com/akmaier/SPIONvsXRay} (built on the CONRAD
-framework), and every intermediate result is public for audit.
+In this paper, we make four contributions. We describe a dose model that includes the coating of a real SPION formulation. In addition, we optimize the spectrum and the PCD energy bins for iron. We consider two uptake models, namely homogeneous uptake in cells and fresh injection into vessels. Finally, we verify the iron signal in a three-dimensional (3D) cone-beam simulation using real rabbit anatomy. The complete pipeline is open source at \url{https://github.com/akmaier/SPIONvsXRay}.
 
 % =====================================================================
 \section{MATERIALS AND METHODS}
 \label{sec:methods}
 
-We fix the parts in order: the nanoparticle and dose model, the phantom, the
-imaging chain, the two detectors, and the experiments and metrics.
-Each choice keeps the $c_{\mathrm{Fe}}=0$ case identical to background, so any
-measured contrast is attributable to iron alone.
-
-\subsection{Nanoparticle and delivered-mass dose model}
+\subsection{Nanoparticles and dose model}
 \label{sec:dose}
-We model the whole particle, not iron alone: a magnetite ($\mathrm{Fe_3O_4}$) core
-plus a PAA coating (monomer $\mathrm{C_3H_4O_2}$). The iron mass fraction of
-magnetite is $0.724$ ($3\times55.85/231.5$), and the bound oxygen is nearly
-tissue-equivalent, so it adds only a few percent to the attenuation per gram of iron.
-The PAA coating is low-$Z$ ($\mathrm{C/H/O}$) and essentially water-equivalent, so
-it is negligible for the X-ray attenuation; we still include its mass so the
-reported particle concentration is honest.
+We use the particles described by Heinen et al.\cite{Heinen2026}, i.e., clusters of magnetite ($\mathrm{Fe_3O_4}$) cores coated with polyacrylic acid (PAA). The cores measure about $12\,\mathrm{nm}$ in SPION~I and about $8\,\mathrm{nm}$ in SPION~II. In addition, the particles form clusters with a hydrodynamic size of about $70$--$250\,\mathrm{nm}$.
 
-We keep two concentrations distinct. The iron concentration $c_{\mathrm{Fe}}$
-(mg~Fe/ml) drives the attenuation, and the whole-particle concentration
-$c_{\mathrm{NP}}$ (mg~SPION/ml) follows through the coating fraction,
+We model the whole particle, including the coating. Magnetite has an iron mass fraction of $0.724$, and the iron concentration $c_{\mathrm{Fe}}$ determines the X-ray contrast. We can therefore express the concentration of the whole particle $c_{\mathrm{NP}}$ as
 \begin{equation}
 c_{\mathrm{NP}} = \frac{c_{\mathrm{Fe}}}{0.724\,(1-\varphi)},
 \label{eq:cnp}
 \end{equation}
-where $\varphi$ is the PAA coating mass fraction. All contrast numbers are reported
-as mg~Fe/ml in the tumor.
+where $\varphi$ denotes the mass fraction of the coating. We determine $\varphi$ for each formulation from published thermogravimetric data\cite{Heinen2026}. The inorganic residue is $87.7\%$ for SPION~I and $66.4\%$ for SPION~II. Note that magnetite oxidizes to $\mathrm{Fe_2O_3}$ during heating and gains about $3.4\%$ in mass. Correcting for this gain yields $\varphi\approx0.15$ for SPION~I and $\varphi\approx0.36$ for SPION~II. The coating consists of light elements and changes the iron contrast by only about $3.6\%$ at $\varphi=0.15$.
 
-The coating fraction is taken per formulation from the respective thermogravimetry
-(TGA) data of these previously published particles\cite{Heinen2026}. The inorganic residual is $87.7\%$ for
-SPION~I ($12\,\mathrm{nm}$ cores) and $66.4\%$ for SPION~II ($8\,\mathrm{nm}$ cores).
-On heating, the magnetite in the residual oxidizes to $\mathrm{Fe_2O_3}$, a mass gain
-of about $3.4\%$, and this gain is the same for the maghemite ($\gamma$-$\mathrm{Fe_2O_3}$)
-and hematite polymorphs, so the coating-fraction estimate is unaffected. Correcting for
-it, the magnetite fraction is $84.8\%$ (SPION~I) and $64.2\%$ (SPION~II), with the
-complement being PAA, so $\varphi\approx0.15$ for SPION~I and $\varphi\approx0.36$ for
-SPION~II. Each formulation is simulated with its own coating, which gives
-$c_{\mathrm{NP}}\approx1.63\,c_{\mathrm{Fe}}$ (SPION~I) and
-$c_{\mathrm{NP}}\approx2.16\,c_{\mathrm{Fe}}$ (SPION~II). Adding the coating mass
-moves the monochromatic iron $\Delta$HU by only about $3.6\%$ at $\varphi=0.15$, so
-the attenuation stays iron-dominated. Table~\ref{tab:comp} lists the composition.
+For the reference dose, we assume that $6\,\mathrm{mg}$ of $10\,\mathrm{mg}$ administered particles are deposited in an $8\,\mathrm{cm}^3$ tumor, i.e., $c_{\mathrm{NP}}=0.75\,\mathrm{mg/ml}$. With Eq.~\eqref{eq:cnp}, this gives $0.46\,\mathrm{mg\,Fe/ml}$ for SPION~I and $0.35\,\mathrm{mg\,Fe/ml}$ for SPION~II, which has a larger coating fraction. We use the attenuation data from the CONRAD material database, which agree with an independent model based on NIST data. Moreover, at $60\,\mathrm{keV}$, an iron concentration of $1\,\mathrm{mg\,Fe/ml}$ increases attenuation by only about $6.7\,\mathrm{HU}$. Figure~\ref{fig:physics} shows the attenuation and the energy dependence of the iron contrast.
 
-We use a delivered-mass dose model, not a fixed vial concentration. We assume a
-deposited SPION dose of $6\,\mathrm{mg}$ out of a total of $10\,\mathrm{mg}$ of the
-formulation's administered dose for a tumor volume of $8\,\mathrm{cm}^3$, and scale
-with concentration, giving the linear relation
-\begin{equation}
-c_{\mathrm{Fe}} = 0.0543 \cdot c_{\mathrm{form}} \quad [\mathrm{mg\,Fe/ml}],
-\label{eq:dose}
-\end{equation}
-where $c_{\mathrm{form}}$ is the formulation concentration in mg/ml. The reference
-$6\,\mathrm{mg}$ dose gives $c_{\mathrm{Fe}}=0.54\,\mathrm{mg\,Fe/ml}$, and even the
-top of the sweep is only about $1\,\mathrm{mg\,Fe/ml}$: by design, we model the
-diluted delivered dose in the tumor, not the concentrated vial.
-
-The material attenuation is taken from CONRAD's database, and as a cross-check the
-magnetite mass attenuation matches an independent NIST-based model to five decimals.
-At a representative
-$60\,\mathrm{keV}$, $1\,\mathrm{mg\,Fe/ml}$ raises the attenuation by only about
-$6.7\,\mathrm{HU}$, which sets the scale of the study. The iron K-edge sits at
-$7.1\,\mathrm{keV}$, far below the diagnostic range, so there is no edge to exploit.
-Figure~\ref{fig:physics} shows the linear attenuation of soft tissue and iron-loaded
-tumor against the C-arm spectra, and how the iron contrast scales with energy and
-concentration.
-
-\begin{table}[ht]
-\caption{Nanoparticle composition (E1). The whole particle is a magnetite core plus
-a PAA coating. The coating fraction $\varphi$ is from the TGA of the same particles. Iron mass
-fraction of magnetite is $0.724$. $c_{\mathrm{NP}}$ per unit $c_{\mathrm{Fe}}$
-follows Eq.~\eqref{eq:cnp}.}
-\label{tab:comp}
-\begin{center}
-\input{tables/tab_composition}
-\end{center}
-\end{table}
-
-\begin{figure}[ht]
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.62\linewidth]{fig_physics.pdf}
-\caption{Physics of iron contrast (E1). (a)~Linear attenuation versus energy for soft
-tissue and iron-loaded tumor ($+1$, $+10\,\mathrm{mg\,Fe/ml}$), with the optimum and
-baseline C-arm spectra overlaid (right axis); iron has no usable K-edge
-($7.1\,\mathrm{keV}$) and its excess attenuation is photoelectric, at low energy.
-(b)~Monoenergetic iron $\Delta$HU versus concentration at $40/60/80\,\mathrm{keV}$.}
+\includegraphics[width=\linewidth]{fig_physics.pdf}
+\caption{Physics of the iron contrast. (a)~Linear attenuation of soft tissue and iron-loaded tumor, together with the optimum and the baseline spectrum. (b)~Iron contrast versus concentration at three photon energies. The contrast at $40\,\mathrm{keV}$ is more than three times larger than at $80\,\mathrm{keV}$. Hence, a soft spectrum is beneficial.}
 \label{fig:physics}
 \end{figure}
 
 \subsection{Digital phantom}
 \label{sec:phantom}
-We use a rabbit-scale, electron-density-style calibration phantom: a
-$110\,\mathrm{mm}$ soft-tissue cylinder. It holds the iron-concentration inserts on
-a common ring, so that beam-hardening cupping is common-mode across inserts, together
-with a cortical-bone rod that acts as a deliberate beam-hardening source and makes the
-bone factor meaningful. Each insert is a disk of iron-loaded soft tissue, with iron
-added to the tissue matrix by the mixture rule, so a zero-iron insert equals
-background exactly. Because the soft tissue is a water-equivalent body material,
-the zero-iron baseline stays clean. The tumor is an $8\,\mathrm{cm}^3$
-sphere ($r=12.4\,\mathrm{mm}$), and the reconstruction field of view is
-$20\,\mathrm{cm}$. Figure~\ref{fig:phantom} shows example EID and PCD reconstructions,
-noise-free and with one noise realization.
+Our phantom is a water cylinder with a diameter of $160\,\mathrm{mm}$, about the size of a rabbit torso. We place cylindrical soft-tissue inserts of $25\,\mathrm{mm}$ diameter on a ring of radius $50\,\mathrm{mm}$. Each insert has a different iron concentration, and one contains no iron. All inserts lie at the same distance from the center and hence undergo similar beam hardening. To study the effect of strong beam hardening, we perform all 2D experiments with and without a cortical bone rod on the ring.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.5\linewidth]{fig_phantom_recon.pdf}
-\caption{Digital phantom and reconstruction (Study~A, $10^{9}\,\mathrm{cells/cm}^3$,
-high dose, optimum spectrum, iron window $[-20,20]\,\mathrm{HU}$). Top: noise-free EID
-and PCD reconstructions of the cylinder with its ring of iron inserts (labels in
-mg~Fe/ml). Bottom: one noise realization each; the cortical-bone rod is omitted here.}
-\label{fig:phantom}
-\end{figure}
-
-\subsection{Fan-beam imaging pipeline}
+\subsection{Acquisition and reconstruction}
 \label{sec:pipeline}
-The reconstruction uses established implementations from the CONRAD
-framework\cite{Maier2013,Manhart2013}, in its geometry convention. The fan-beam geometry uses
-a source-to-isocenter distance of $750\,\mathrm{mm}$ and a virtual detector at the
-isocenter sampled at $\Delta_T = 1\,\mathrm{mm}$, with $500$ views over a minimal
-short scan ($180^\circ$ plus fan). The chain is forward projection, Parker weighting,
-cosine filter, Shepp-Logan ramp filter, and a distance-weighted fan-beam
-backprojector, on a $0.5\,\mathrm{mm}$ isotropic grid. A water beam-hardening
-precorrection is \emph{always on}, calibrated so a water cylinder reconstructs flat
-to about $0.1\%$; it is not a factor of the study.
+We use established implementations from the CONRAD framework\cite{Maier2013,Manhart2013} with the parameters in Table~\ref{tab:params}. In the 2D fan-beam geometry, the source-to-isocenter distance is $750\,\mathrm{mm}$. We acquire $500$ views over a minimal short scan and always apply a water beam-hardening precorrection. Furthermore, we use Parker weighting, cosine weighting, Shepp-Logan filtering, and distance-weighted backprojection for reconstruction. The computations run on a graphics processor using OpenCL.
 
-Reconstruction runs on the GPU through OpenCL, here on an Apple M1 laptop, about
-$850\times$ faster than the CPU path.
-
-\subsection{Detectors: EID and PCD}
-\label{sec:detectors}
-Both detectors start from the same polychromatic forward model. For each energy $E$
-the transmitted photons are $N(E)=N_0\,s(E)\,e^{-\tau(E)}$, with $s$ the normalized
-spectrum and $\tau$ the material path integral. Quantum noise is Poisson per energy, drawn on the GPU with a counter-based Philox
-random-number generator\cite{Salmon2011} and transformed-rejection Poisson
-sampling\cite{Hormann1993}.
-
-The energy-integrating detector (EID) weights photons by energy,
-$S=\sum_E N(E)\,E$, and its variance is the exact second moment $\sum_E N(E)\,E^2$,
-not a single Poisson draw on the summed signal. The line integral is
-$p=-\log(S/S_{\mathrm{air}})$, and a single water precorrection linearizes the
-response.
-
-The photon-counting detector (PCD) sorts photons into three energy bins, combined
-with a \emph{post-combination matched filter}: a matched-filter weighted sum of the
-bin counts, then a single logarithm, then one water precorrection on the combined
-spectrum. The weights $w_b \propto S_b/V_b$ are the CNR-optimal weighting that
-reaches the ideal-observer ceiling. Because this correction uses the combined
-spectrum rather than each bin separately, a small residual beam hardening remains,
-which is visible in the noise-free reconstructions. Combining in the count domain before the
-logarithm is robust to the photon-starved low-energy bin, whose per-bin logarithm
-would diverge when its counts reach zero. This scheme gives about $1.2\times$ the
-EID CNR, whereas a per-bin pre-sum correction, in which each bin is corrected on its
-own spectrum before the sum, is noisier and gives only about $1.0\times$, so we do
-not use it.
-
-\subsection{Experiments}
-\label{sec:experiments}
-We run five experiments. Table~\ref{tab:params} lists the shared simulation
-parameters.
-
-\textbf{E1 -- material and physics validation.} We confirm the magnetite
-attenuation against NIST, confirm the iron K-edge is out of range, and confirm the
-whole-particle model keeps the attenuation iron-dominated
-(Fig.~\ref{fig:physics}, Table~\ref{tab:comp}).
-
-\textbf{E2 -- spectrum and detector optimization.} Iron contrast is photoelectric,
-so it favours low energy. We sweep the C-arm tube voltage ($70$--$120\,\mathrm{kVp}$)
-crossed with aluminum filtration (Al~$1.0$--$8.0\,\mathrm{mm}$) for both detectors,
-end-to-end. Hardening metals (Cu, Sn) only hurt iron contrast, so we drop them. E2
-then (a) picks the CNR-optimal spectrum, (b) re-optimizes the PCD three-bin
-thresholds for it, and (c) feeds the winner to E3--E5. All later experiments run at
-this E2 optimum \emph{and} at a $90\,\mathrm{kVp}$ baseline, for comparison against a
-standard C-arm spectrum.
-
-\textbf{E3 -- Study~A, homogeneous cellular uptake.} Iron internalized by tumor
-cells gives a roughly uniform distribution. We sample the published
-cellular loading (Heinen et al., Fig.~5, B16-F10 melanoma; $0/24\,\mathrm{h}$):
-SPION~I-113~nm $8.23/3.78$, SPION~II-115 $3.86/1.52$, II-98 $3.60/1.37$,
-II-76 $2.51/0.85\,\mathrm{pg\,Fe/cell}$. Each converts to a tumor iron concentration
-through a cell density. Cell density is uncertain, so it is a factor with three
-levels ($10^8$, $3\times10^8$, $10^9\,\mathrm{cells/cm}^3$), giving a detectability
-band. Each configuration uses its formulation's coating; we also cross the bone and
-dose factors. Table~\ref{tab:grid} lists the loading-by-density grid.
-
-\textbf{E4 -- Study~B, vascular / fresh injection.} Freshly injected SPIONs are still
-in the blood carrier inside the vessels, before cellular uptake. The contrast is
-confined to $150\,\mu\mathrm{m}$ vessels that occupy about $10\%$ of the tumor volume
-at a tenfold local concentration, and the vessel-local level is the independent
-variable ($5$--$15\,\mathrm{mg\,Fe/ml}$). Because the $0.5\,\mathrm{mm}$ voxel cannot
-resolve the vessels, each insert is homogenized to its tumor-mean iron. We then add
-the second-order effects the homogeneous model omits: the beam-hardening nonlinearity
-from concentrating iron, and the structural noise from the binomial per-voxel vessel
-count.
-
-\textbf{E5 -- three-dimensional cone-beam verification.} We verify the result in
-three dimensions on real anatomy. We use the post-mortem RabbitCT rabbit
-volume\cite{Rohkohl2009} and its C-arm geometry, decoded from the benchmark's
-projection matrices ($745\,\mathrm{mm}$ source-to-isocenter, $1196\,\mathrm{mm}$
-source-to-detector, $496$ views over $198^\circ$). We forward-project
-poly-energetically, insert a material-separated $8\,\mathrm{cm}^3$ SPION tumor, and
-reconstruct with cone-beam FDK. E5 also runs at the E2 optimum and the
-$90\,\mathrm{kVp}$ baseline.
-
-\subsection{Metrics}
-\label{sec:metrics}
-We score detectability with three quantities. The iron contrast $\Delta$HU is the
-mean insert value minus a local annular background, corrected by subtracting the
-zero-iron insert so only iron remains. The CNR is that contrast divided by the
-background noise over noise realizations. An insert is detectable when its CNR clears
-the Rose criterion\cite{Rose,Tapiovaara1985}; we report both $\mathrm{CNR}\ge3$ and
-$\ge5$, from $30$ noise realizations per cell. The CNR is a simple surrogate for
-formal model-observer detectability on the reconstructed image\cite{Wunderlich2008}.
-
-\begin{table}[ht]
-\caption{Shared simulation parameters. The E2 optimum and a $90\,\mathrm{kVp}$
-baseline are both run in E3--E5.}
+\begin{table}[t]
+\caption{Simulation parameters.}
 \label{tab:params}
 \begin{center}
-\begin{tabular}{ll}
+\begin{tabular}{@{}lll@{}}
 \toprule
-Parameter & Value \\
+Parameter & 2D studies & 3D verification \\
 \midrule
-Spectrum & E2 optimum ($70\,\mathrm{kVp}$, Al~$5\,\mathrm{mm}$) and
-$90\,\mathrm{kVp}$ baseline, W anode \\
-Photons per pixel & low $20{,}000$ / high $100{,}000$ (Poisson), factor \\
-Geometry (2D) & C-arm fan beam, $500$ views, minimal short scan, Parker weighted \\
-Source-to-isocenter / detector & $750\,\mathrm{mm}$ / $1200\,\mathrm{mm}$,
-$\Delta_T=1\,\mathrm{mm}$ \\
-Reconstruction (2D) & fan FBP (cosine + Shepp-Logan + distance backprojector),
-$0.5\,\mathrm{mm}$ voxels \\
-Beam hardening & water precorrection always on \\
-Phantom & $110\,\mathrm{mm}$ soft-tissue cylinder + cortical-bone rod (factor) \\
-Tumor & $8\,\mathrm{cm}^3$ ($r=12.4\,\mathrm{mm}$), iron-loaded \\
-Detectors & EID; 3-bin PCD (post-combination matched filter) \\
-3D (E5) & RabbitCT geometry ($745/1196\,\mathrm{mm}$, $496$ views, $198^\circ$),
-cone-beam FDK \\
-Noise realizations & $30$ per cell \\
+Spectrum (optimum) & \multicolumn{2}{l}{$70\,\mathrm{kVp}$, $1\,\mathrm{mm}$ added Al} \\
+Spectrum (baseline) & \multicolumn{2}{l}{$90\,\mathrm{kVp}$, $2.5\,\mathrm{mm}$ added Al} \\
+Photons per pixel (air) & $20{,}000$ (low) / $100{,}000$ (high) & $100{,}000$ \\
+Source-to-isocenter / detector & \multicolumn{2}{l}{$750\,\mathrm{mm}$ / $1200\,\mathrm{mm}$} \\
+Views & $500$, short scan & $180$, full circle \\
+Voxel size & $0.5\,\mathrm{mm}$ & $1.2\,\mathrm{mm}$ \\
+Object & water cylinder, $160\,\mathrm{mm}$ & RabbitCT volume \\
+Iron-loaded region & insert, $25\,\mathrm{mm}$ diameter & tumor, $3.7\,\mathrm{cm}^3$ \\
+Scans per configuration & $1$ & $1$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 \end{table}
 
-% =====================================================================
-\section{RESULTS}
-\label{sec:results}
+\subsection{Detector models}
+\label{sec:detectors}
+We use the same polychromatic forward model for both detectors. At energy $E$, the number of transmitted photons is $N(E)=N_0\,s(E)\,e^{-\tau(E)}$. Here, $s$ denotes the normalized spectrum and $\tau$ the line integral of the attenuation. We assume Poisson noise\cite{Salmon2011,Hormann1993}. The EID sums the photon energies, yielding a signal $S=\sum_E N(E)\,E$ with variance $\sum_E N(E)\,E^2$.
 
-\subsection{E2 spectrum and detector optimum}
-\label{sec:res-e2}
-Because iron contrast is photoelectric, it should favour a soft spectrum, and the E2
-sweep confirms this: CNR falls as tube voltage rises and as added aluminum hardens the
-beam, so the CNR-optimal spectrum is the softest feasible one, $70\,\mathrm{kVp}$ with
-only $1\,\mathrm{mm}$ of added aluminum. At this optimum the matched-filter PCD reaches
-about $1.24\times$ the EID iron CNR by the ideal observer, which is $98\%$ of the
-ideal-observer ceiling; for this spectrum the PCD bins re-optimize to edges of
-$10.0/37.5/47.5/70.0\,\mathrm{keV}$. The soft optimum also lifts the measured EID CNR
-by about $22\%$ over the $90\,\mathrm{kVp}$ baseline. The realized PCD advantage,
-however, is spectrum-dependent (Sec.~\ref{sec:res-pcd}): the soft optimum leaves the
-photon-counting detector little energy separation to exploit, so its measured edge
-over EID is smaller than the ideal-observer figure.
-Figure~\ref{fig:e2} shows the CNR surface with the optimum marked, and
-Table~\ref{tab:pcdcnr} reports the EID versus PCD CNR.
+The PCD sorts photons into three energy bins. We apply a matched filter, i.e., we sum the bin counts with weights $w_b \propto S_b/V_b$. In this expression, $S_b$ denotes the iron signal and $V_b$ the variance in bin $b$. We then compute one logarithm and apply one water precorrection to the combined spectrum. Combining the counts first avoids an unstable logarithm when very few photons fall into the low-energy bin. A small amount of beam hardening remains. Note that we assume ideal detectors, i.e., we omit charge sharing, pulse pile-up, and electronic noise.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.56\linewidth]{fig_spectral.pdf}
-\caption{E2 spectral optimization. Ideal-observer iron CNR versus tube voltage across
-added aluminum filters, for EID and PCD. Lower tube voltage helps and hardening filters
-hurt, so the softest feasible beam wins. The selected CNR-optimal spectrum
-($70\,\mathrm{kVp}$, Al~$1\,\mathrm{mm}$ added, PCD bin edges
-$10/37.5/47.5/70\,\mathrm{keV}$) feeds E3--E5.}
-\label{fig:e2}
-\end{figure}
+\subsection{Experiments}
+\label{sec:experiments}
+We optimize the spectrum by varying the tube voltage from $70$ to $120\,\mathrm{kVp}$ and the added aluminum thickness from $1$ to $8\,\mathrm{mm}$. Our figure of merit is the ideal-observer CNR for iron\cite{Tapiovaara1985}. Also, we optimize the thresholds of the three PCD bins. All subsequent experiments use the optimum spectrum and a baseline of $90\,\mathrm{kVp}$ with $2.5\,\mathrm{mm}$ of aluminum.
 
-\subsection{Study~A: homogeneous cellular uptake and the cell-density band}
-\label{sec:res-a}
-The central result is that SPIONs sit near the CT detection limit at realistic load.
-Figure~\ref{fig:cnr_a} plots iron $\Delta$HU and CNR against tumor iron
-concentration for both detectors, with the Rose lines and a shaded cell-density
-band. The band comes from the three cell-density levels: the same cellular loading
-maps to different tumor iron concentrations as density changes, so visibility is
-dominated by how densely the tumor is packed. The fresh SPION~I loading
-($8.23\,\mathrm{pg\,Fe/cell}$) gives tumor concentrations of
-$0.82/2.47/8.23\,\mathrm{mg\,Fe/ml}$ at the three densities, and at high dose it
-clears the Rose $\mathrm{CNR}=5$ criterion already at $10^{8}\,\mathrm{cells/cm}^3$,
-while at low dose it clears it only from $3\times10^{8}$ upward, so detection is
-dose-limited rather than detector-limited. The lowest detectable iron at Rose $\ge5$
-is $0.46\,\mathrm{mg\,Fe/ml}$ for the PCD at the optimum ($3\times10^{8}$, high dose)
-against $0.75\,\mathrm{mg\,Fe/ml}$ for the EID. At the reference load
-($0.54\,\mathrm{mg\,Fe/ml}$) the CNR sits on the Rose boundary, while at the top of
-the band the PCD CNR peaks near $100$. Figure~\ref{fig:density} shows a reconstruction
-montage across the density levels, and Table~\ref{tab:grid} lists the
-loading-by-density grid and Table~\ref{tab:thresh} the detection thresholds.
+In Study~A, we model homogeneous uptake in tumor cells using the measured iron loading of B16-F10 melanoma cells. We use the measurements immediately after $24\,\mathrm{h}$ of incubation (denoted $0\,\mathrm{h}$) and after another $24\,\mathrm{h}$ (denoted $24\,\mathrm{h}$)\cite{Heinen2026}. We use the cell density to convert the loading per cell to a tumor concentration. As the exact density is unknown, we use $10^8$, $3\times10^8$, and $10^9\,\mathrm{cells/cm}^3$. Table~\ref{tab:grid} gives the resulting concentrations.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.56\linewidth]{fig_studyA_cnr.pdf}
-\caption{Study~A detectability. Iron CNR versus in-tumor iron concentration for EID
-and PCD (filled = high dose, open = low dose), with the Rose $\mathrm{CNR}=5$ line.
-The shaded band spans the three tumor cell densities
-($10^8$--$10^9\,\mathrm{cells/cm}^3$) for SPION~I fresh; it shows that visibility is
-dominated by cell density.}
-\label{fig:cnr_a}
-\end{figure}
+Study~B models a fresh injection with the particles still in the blood. We confine the iron to vessels with a diameter of $150\,\mu\mathrm{m}$ that occupy $10\%$ of the tumor volume. Vessel concentrations of $5$--$15\,\mathrm{mg\,Fe/ml}$ thus yield mean tumor concentrations of $0.5$--$1.5\,\mathrm{mg\,Fe/ml}$. We cannot resolve these vessels with a voxel size of $0.5\,\mathrm{mm}$. Hence, we use the mean concentration and add the calculated effect of the vessels on beam hardening.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.42\linewidth]{fig_density_montage.pdf}
-\caption{Study~A cell-density montage. EID (top) and PCD (bottom) reconstructions of
-the iron-loaded phantom at increasing tumor cell density
-($10^8 \to 3\times10^8 \to 10^9\,\mathrm{cells/cm}^3$); bone omitted for display.}
-\label{fig:density}
-\end{figure}
+We verify the iron signal in 3D using the RabbitCT volume\cite{Rohkohl2009}. We segment the volume into soft tissue, fat, and bone and add an iron-loaded tumor inside the posterior part of the skull. This is a demanding position, as the tumor is surrounded by bone. For the polychromatic cone-beam scan, we use an ideal circular trajectory and reconstruct the volume with the Feldkamp algorithm.
 
-\begin{table}[ht]
-\caption{Study~A loading $\times$ cell-density grid. Measured cellular loading
-(Heinen et al., Fig.~5; $0\,\mathrm{h}$ / $24\,\mathrm{h}$) converted to tumor iron
-concentration $c_{\mathrm{Fe}}$ [mg~Fe/ml] via cell density $\rho$.}
+\begin{table}[t]
+\caption{Tumor iron concentration $c_{\mathrm{Fe}}$ in Study~A, calculated from the measured iron loading per cell\cite{Heinen2026} and the assumed cell density.}
 \label{tab:grid}
 \begin{center}
 \input{tables/tab_loading_density}
 \end{center}
 \end{table}
 
-\begin{table}[ht]
-\caption{Detection thresholds -- the lowest $c_{\mathrm{Fe}}$ [mg~Fe/ml] reaching
-the Rose $\mathrm{CNR}\ge5$ criterion (bone off) -- per detector, cell density, dose,
-and spectrum. A dash means the criterion is not reached within the swept range.}
+\subsection{Detectability in a single scan}
+\label{sec:metrics}
+As in an actual experiment, we assess detectability in one scan since repeated scans would only increase the dose. To obtain the iron contrast $\Delta$HU, we subtract the mean in a surrounding ring from the mean in the insert. We then subtract the corresponding difference for the insert without iron. In 3D, we subtract a reconstruction without iron.
+
+We want to detect the whole tumor. Hence, we need to estimate the noise in the mean over the tumor instead of using the noise in a single voxel. In the simulation, we can separate the noise image of the scan from the object by subtracting a noise-free reconstruction. In this image, we place the same measurement region at many positions equidistant from the center. The standard deviation of the regional means gives us the object noise $\sigma_{\mathrm{obj}}$. In 3D, we move a region shaped like the tumor through the surrounding body. We obtain the object CNR as
+\begin{equation}
+\mathrm{CNR}_{\mathrm{obj}} = \frac{\Delta\mathrm{HU}}{\sigma_{\mathrm{obj}}} .
+\label{eq:cnr}
+\end{equation}
+We consider an object detectable if $\mathrm{CNR}_{\mathrm{obj}}\ge5$, following the Rose criterion\cite{Rose}. We use the linear relation between $\Delta$HU and $c_{\mathrm{Fe}}$ to determine the concentration at this threshold, i.e., the detection limit. Note that one image provides only about $20$ independent positions, so the uncertainty in $\sigma_{\mathrm{obj}}$ is about $15\%$. To compare the PCD with the EID, we use the ratio of iron contrast to voxel noise, as we can estimate the voxel noise much more precisely. The object CNR is a simple surrogate for a model observer\cite{Wunderlich2008}.
+
+% =====================================================================
+\section{RESULTS}
+\label{sec:results}
+
+\subsection{Spectrum and detector}
+\label{sec:res-e2}
+Both detectors yield the highest CNR for the softest beam (Fig.~\ref{fig:e2}). The CNR decreases as we increase either the tube voltage or the filtration. Hence, the optimum is $70\,\mathrm{kVp}$ with $1\,\mathrm{mm}$ of added aluminum, i.e., the lower end of both ranges. In addition, we obtain optimum PCD bin edges of $10$, $37.5$, $47.5$, and $70\,\mathrm{keV}$. At this setting, the PCD achieves $1.24$ times the CNR of the EID. This corresponds to $98\%$ of the CNR of an ideal detector that measures the energy of every photon.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_spectral.pdf}
+\caption{Optimization of the spectrum. Ideal-observer CNR of iron versus tube voltage for four aluminum filters, (a)~for the EID and (b)~for the PCD. Both detectors prefer a low tube voltage and little filtration. The PCD is better than the EID for every setting.}
+\label{fig:e2}
+\end{figure}
+
+\subsection{Homogeneous uptake in cells}
+\label{sec:res-a}
+The phantom reconstructions in Fig.~\ref{fig:recon} show how the contrast of the inserts increases with cell density. At $10^8\,\mathrm{cells/cm}^3$, most inserts are faint even without noise. In the single noisy scan on the right, the voxel noise is about $18\,\mathrm{HU}$. Yet, the object noise is only about $1\,\mathrm{HU}$, as we average over many voxels in each insert.
+
+Figure~\ref{fig:cnr}(a) shows the object CNR as a function of iron concentration. At high dose, the detection limit is $0.45\,\mathrm{mg\,Fe/ml}$ for the PCD and $0.55\,\mathrm{mg\,Fe/ml}$ for the EID. The reference dose of SPION~I, i.e., $0.46\,\mathrm{mg\,Fe/ml}$, just reaches the limit of the PCD but not that of the EID. The reference dose of SPION~II with $0.35\,\mathrm{mg\,Fe/ml}$ lies below both limits. At low dose, the limits increase to $0.98$ and $1.24\,\mathrm{mg\,Fe/ml}$, respectively, and the reference dose is not detectable. Table~\ref{tab:thresh} lists all detection limits.
+
+The strong influence of cell density is apparent for fresh SPION~I. At the three densities, we obtain iron concentrations of $0.82$, $2.47$, and $8.23\,\mathrm{mg\,Fe/ml}$. At high dose, we can detect this formulation at all densities, whereas at low dose we need at least $3\times10^8\,\mathrm{cells/cm}^3$. Furthermore, we can detect all formulations at $10^9\,\mathrm{cells/cm}^3$ and high dose (Table~\ref{tab:cnr}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_recon.pdf}
+\caption{Reconstructions of the Study~A phantom at the optimum spectrum and high dose. The first three columns are free of noise and show increasing cell density. The last column is one noisy scan at $10^9\,\mathrm{cells/cm}^3$. The numbers give the iron concentration of the adjacent insert in $\mathrm{mg\,Fe/ml}$. Furthermore, the slightly brighter edge in the PCD images is residual beam hardening.}
+\label{fig:recon}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_cnr.pdf}
+\caption{Object CNR in a single scan at the optimum spectrum. (a)~Study~A versus the tumor iron concentration. (b)~Study~B versus the iron concentration in the vessels, which is ten times the tumor mean. The dashed line is the Rose criterion. The gray band marks the reference dose from SPION~II (left edge) to SPION~I (right edge). Note that it reaches the Rose criterion only for the PCD at high dose.}
+\label{fig:cnr}
+\end{figure}
+
+\begin{table}[t]
+\caption{Detection limit in $\mathrm{mg\,Fe/ml}$, i.e. the iron concentration at which the object CNR reaches $5$ in a single scan.}
 \label{tab:thresh}
 \begin{center}
 \input{tables/tab_thresholds}
 \end{center}
 \end{table}
 
-\subsection{Bone off versus bone on}
+\subsection{Influence of bone}
 \label{sec:res-bone}
-The cortical-bone rod is a deliberate beam-hardening source, and we repeat Study~A and
-Study~B with the rod present. Bone raises the iron $\Delta$HU a little, because the
-hardened beam shifts the local response, but it raises the local noise more, through
-residual streaks that the local-background and zero-iron subtraction suppress but do
-not remove, so the net effect is a modest CNR drop. In Study~A at the optimum, high
-dose, SPION~I fresh, the EID CNR falls from $27.4$ to $18.1$ at
-$3{\times}10^{8}\,\mathrm{cells/cm}^3$ ($c_{\mathrm{Fe}}=2.47$) and from $88.7$ to
-$54.2$ at $10^{9}$ ($c_{\mathrm{Fe}}=8.23$); the PCD falls from $31.1$ to $25.7$ and
-from $102.2$ to $64.7$. Study~B behaves the same: at the optimum, high dose, the EID
-CNR falls from $6.2$ to $3.5$ at a $5\,\mathrm{mg\,Fe/ml}$ vessel level and from
-$13.4$ to $9.0$ at $15\,\mathrm{mg\,Fe/ml}$. The Rose $\ge5$ thresholds stay in the
-$0.4$--$1.5\,\mathrm{mg\,Fe/ml}$ regime, so iron detectability is not qualitatively
-changed by bone. Table~\ref{tab:bone} lists the bone off versus on CNR for
-representative cells.
+With the optimum spectrum and high dose, adding the bone rod raises the detection limit for the EID from $0.55$ to $0.72\,\mathrm{mg\,Fe/ml}$. For the PCD, the limit increases from $0.45$ to $0.59\,\mathrm{mg\,Fe/ml}$. The iron contrast hardly changes, but the noise increases because bone absorbs many photons. Hence, the reference dose falls below both detection limits.
 
-\begin{table}[ht]
-\caption{Bone off versus bone on. Iron CNR at matched load, for representative
-Study~A and Study~B cells at the E2 optimum, high dose. Bone raises $\Delta$HU
-slightly via beam hardening but raises local noise more, so CNR drops; the
-detection thresholds stay in the $0.4$--$1.5\,\mathrm{mg\,Fe/ml}$ regime.}
-\label{tab:bone}
+\begin{table}[t]
+\caption{Object CNR in a single scan at $10^9\,\mathrm{cells/cm}^3$ and high dose.}
+\label{tab:cnr}
 \begin{center}
-\input{tables/tab_bone}
-\end{center}
-\end{table}
-
-\subsection{Study~B: vascular / fresh injection}
-\label{sec:res-b}
-Real fresh-injection uptake is vascular, not uniform, but the decisive fact is one
-of scale. A $0.5\,\mathrm{mm}$ voxel is more than three times wider than a
-$150\,\mu\mathrm{m}$ vessel, so each voxel partial-volume-averages many vessels. With
-mass conserved, the volume-averaged iron per voxel is unchanged, and the tumor-ROI
-contrast matches the homogeneous case. The second-order effects are small: the
-beam-hardening nonlinearity is well below $10^{-3}\,\mathrm{HU}$, and the binomial
-per-voxel vessel count adds texture that averages out over the ROI, so the ROI-mean
-detectability tracks the total delivered iron, as in Study~A. At high dose
-the ROI-mean CNR crosses the Rose $5$ line at a vessel-local level of
-$5\,\mathrm{mg\,Fe/ml}$ (EID) and $7\,\mathrm{mg\,Fe/ml}$ (PCD); at low dose at
-$13$ (EID) and $11\,\mathrm{mg\,Fe/ml}$ (PCD). The Study~B CNR curves
-(Fig.~\ref{fig:studyb}) cross the Rose~$5$ line at these levels, confirming that
-vascular uptake is CT-indistinguishable from homogeneous uptake at the same total dose.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.42\linewidth]{fig_studyB.pdf}
-\caption{Study~B, fresh vascular injection (high dose). ROI-mean iron CNR versus
-vessel-local iron concentration for EID and PCD, at the E2 optimum and the
-$90\,\mathrm{kVp}$ baseline, with the Rose $\mathrm{CNR}=5$ line. The $0.5\,\mathrm{mm}$
-voxel cannot resolve the $150\,\mu\mathrm{m}$ vessels, so detectability tracks the
-ROI-mean iron, as in Study~A.}
-\label{fig:studyb}
-\end{figure}
-
-\subsection{EID versus PCD}
-\label{sec:res-pcd}
-Photon counting helps, but only partly. The post-combination matched-filter PCD
-gives about $1.2\times$ the EID CNR when the low-energy bin carries enough counts, but
-at realistic dose that bin is photon-starved through the body, so the gain shrinks.
-Averaged over the Study~A grid (bone off), the PCD CNR is about $1.15\times$ the EID
-at the optimum and $1.25\times$ at the baseline (mean $\approx1.2\times$), because the
-softer optimum lifts the EID more and narrows the relative gap. The per-bin pre-sum
-variant gives essentially no gain ($\sim1.0\times$) and is noisier, so it is not used.
-Figure~\ref{fig:pcd} shows the realized PCD/EID CNR ratio per configuration for both
-spectra, with the gain dipping below one where the low-energy bin is photon-starved.
-
-\begin{figure}[!t]
-\centering
-\includegraphics[width=0.46\linewidth]{fig_eid_vs_pcd.pdf}
-\caption{Photon-counting CNR gain over energy integration (bone off, high dose).
-Realized PCD/EID iron-CNR ratio per configuration across Study~A and Study~B, at the E2
-optimum and the $90\,\mathrm{kVp}$ baseline. The gain averages about $1.15\times$ at the
-soft optimum and $1.25\times$ at the baseline, dipping below one where the low-energy
-bin is photon-starved.}
-\label{fig:pcd}
-\end{figure}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.46\linewidth]{fig_3d.png}
-\caption{E5 three-dimensional verification in real anatomy. A cervical slice of the
-post-mortem RabbitCT rabbit, reconstructed with cone-beam FDK at the E2 optimum,
-with an inserted SPION~I fresh tumor ($c_{Fe}=2.47\,\mathrm{mg\,Fe/ml}$). Left: EID
-($+17\,\mathrm{HU}$). Middle: PCD, post-combination matched filter
-($+19\,\mathrm{HU}$). Right: the PCD iron-only signal (reconstruction minus a
-no-iron reference), which localizes the tumor while the anatomy cancels.}
-\label{fig:rabbit}
-\end{figure}
-
-\begin{table}[t!]
-\caption{EID versus PCD CNR by cellular-loading configuration, at cell density
-$10^9\,\mathrm{cells/cm}^3$, high dose, bone off, for the E2 optimum and the
-$90\,\mathrm{kVp}$ baseline (post-combination matched filter).}
-\label{tab:pcdcnr}
-\begin{center}
-\small
 \input{tables/tab_cnr}
 \end{center}
 \end{table}
 
-\subsection{Three-dimensional verification}
+\subsection{Fresh injection in vessels}
+\label{sec:res-b}
+Study~B yields the same detection limits as Study~A within the uncertainty (Fig.~\ref{fig:cnr}(b)). At high dose, the corresponding vessel concentrations are about $5\,\mathrm{mg\,Fe/ml}$ for the PCD and $6\,\mathrm{mg\,Fe/ml}$ for the EID. At low dose, they increase to about $10$ and $12\,\mathrm{mg\,Fe/ml}$. We can explain this agreement by considering the voxel size. One voxel is more than three times as wide as a vessel and thus averages the iron concentration. Moreover, the additional beam hardening within the vessels is negligible. At this voxel size, only the total amount of iron in the tumor matters. Hence, C-arm CT cannot distinguish the two uptake models.
+
+\subsection{Benefit of photon counting}
+\label{sec:res-pcd}
+The PCD improves the CNR in the reconstructions by a factor of $1.21$ for the optimum spectrum and $1.25$ for the baseline spectrum. Both agree with the factor of $1.24$ predicted by the ideal observer. For the EID, changing from the baseline to the optimum spectrum increases the CNR by a factor of about $1.24$. Hence, optimizing the spectrum for a conventional detector improves the CNR about as much as photon counting does. With both improvements, the detection limit decreases from $0.69$ to $0.45\,\mathrm{mg\,Fe/ml}$.
+
+\subsection{Verification in rabbit anatomy}
 \label{sec:res-3d}
-Finally we verify the result in real anatomy. We segment the post-mortem RabbitCT
-volume into soft tissue, adipose, and bone, add an iron-loaded neck tumor,
-forward-project each material in 3D cone-beam geometry at the E2 optimum, and
-reconstruct with cone-beam FDK for both detectors. The iron signal is positive and
-scales linearly at about $6.8\,\mathrm{HU}$ per $\mathrm{mg\,Fe/ml}$, matching 2D. The PCD gives a higher CNR at every level, a gain of about $1.16\times$, as
-E2 predicts. For SPION~I fresh at a mid cell density ($3\times10^{8}$,
-$c_{Fe}=2.47$) the tumor reads $+17/+19\,\mathrm{HU}$ (EID/PCD); at the highest load
-($10^{9}$) $+56/+62\,\mathrm{HU}$. The 3D result agrees with the 2D detection limit
-(Fig.~\ref{fig:rabbit}).
+In the rabbit, the iron signal is positive at all concentrations and increases linearly (Fig.~\ref{fig:rabbit}). The contrast is $6.8\,\mathrm{HU}$ per $\mathrm{mg\,Fe/ml}$ for the EID and $7.5\,\mathrm{HU}$ for the PCD. The corresponding values in the 2D phantom are $9.6$ and $11.5\,\mathrm{HU}$. The coarser voxels and stronger beam hardening in real anatomy probably account for the lower contrast in the rabbit.
+
+For fresh SPION~I at $3\times10^8\,\mathrm{cells/cm}^3$, the tumor contrast is $17\,\mathrm{HU}$ for the EID and $19\,\mathrm{HU}$ for the PCD. In addition, the voxel noise is about $27\,\mathrm{HU}$. We obtain an object CNR of $26$ for the EID and $30$ for the PCD. The corresponding detection limits are $0.48$ and $0.42$ $\mathrm{mg\,Fe/ml}$, compared with $0.55$ and $0.45$ $\mathrm{mg\,Fe/ml}$ for the baseline spectrum. From the voxel noise, we obtain a factor of $1.16$ between the two detectors. Hence, our 3D simulation confirms that we can measure the iron signal in a cone-beam scan of real anatomy.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_3d.pdf}
+\caption{Verification in rabbit anatomy at the optimum spectrum. The tumor lies inside the posterior part of the skull. It contains fresh SPION~I at $3\times10^8\,\mathrm{cells/cm}^3$, i.e. $2.47\,\mathrm{mg\,Fe/ml}$. The outline marks the tumor. (a)~EID and (b)~PCD reconstruction, shown without noise. (c)~Difference between the PCD reconstructions with and without iron. The anatomy cancels, and only the iron signal remains.}
+\label{fig:rabbit}
+\end{figure}
 
 % =====================================================================
 \section{DISCUSSION}
 \label{sec:discussion}
 
-The picture is coherent. At realistic load, SPIONs deposit little iron, which
-produces only a few Hounsfield units of contrast, and the CNR lands near the Rose
-criterion, not comfortably above it. The reference dose is therefore
-borderline-visible: detectable in principle at low noise and a soft spectrum, but not
-a robust everyday finding.
+We have shown that SPIONs are at the limit of detectability in C-arm CT. In the 2D phantom, the reference dose reaches the Rose criterion only for SPION~I with the PCD at high dose and without bone. This finding may seem disappointing. Yet, it tells us how much iron we need to deposit in the tumor. At high dose, we need a concentration of about $0.5\,\mathrm{mg\,Fe/ml}$, compared with about $1\,\mathrm{mg\,Fe/ml}$ at low dose. These concentrations can serve as targets for the development of particles and delivery protocols.
 
-Which factor helps most? Cell density: the same cellular loading maps to a wide range
-of tumor iron concentrations depending on how densely the tumor is packed, so
-visibility is dominated by cell density, not the formulation alone. The next lever is
-the spectrum, because a soft beam raises the photoelectric iron contrast, while photon
-counting gives only a modest $1.2\times$ gain, and only when the low-energy bin
-survives the body. Beam-hardening correction does not change iron detectability,
-because iron contrast is a genuine material signal, not a cupping artifact.
+The iron concentration in the tumor has the greatest influence on visibility. Furthermore, it depends on both the iron loading per cell and the cell density. In our study, varying the cell density alone changes the concentration by a factor of ten. Optimizing the spectrum and using photon counting have smaller effects, each increasing the CNR by a factor of about $1.2$. Note that we can adjust the tube voltage on existing C-arm systems, whereas photon counting requires new hardware.
 
-The study has clear limitations. It is a simulation with idealized, ideal-energy
-detectors and no scatter or patient motion. The 2D phantom is a round, rabbit-scale
-cylinder rather than full anatomy, and soft tissue is a water-equivalent proxy.
-Study~B shows sub-resolution vessels do not change detectability at the same total
-dose, and E5 brings in real anatomy, but a full 3D detectability sweep is future
-work. The open decisions -- tumor cell density (Study~A) and injection concentration
-(Study~B) -- are reported as bands.
+Our CNR measurements always refer to the whole tumor. At the reference dose, the CNR of a single voxel is below one. Hence, small or irregular iron deposits are more difficult to detect than our results suggest. Moreover, we know the tumor location in our evaluation, which is not always the case in practice.
+
+Our study has several limitations. We assume ideal detectors and omit motion and scatter, although scatter reduces contrast in cone-beam acquisitions. In addition, we compare spectra at equal photon counts without matching the patient dose. We use a simple cylinder as our 2D phantom. Furthermore, estimating the object noise from one scan results in an uncertainty of about $15\%$. We should therefore interpret the detection limits as approximate values.
 
 % =====================================================================
 \section{CONCLUSION}
 \label{sec:conclusion}
 
-Can superparamagnetic iron-oxide nanoparticles be seen in C-arm CT? At realistic load, only
-barely: our simulation places the detection limit near the reference
-SPION dose, at a few Hounsfield units and a CNR on the Rose boundary. Tumor cell
-density is the dominant factor, while photon counting adds about $1.2\times$ and a
-soft spectrum is the most effective lever. Routine CT confirmation of SPION delivery
-is therefore feasible only at the upper end of realistic loading, with a spectrum
-tuned for iron, and full 3D anatomical detectability and experimental validation are
-the next steps.
+We can see SPIONs in C-arm CT, but only if enough iron reaches the tumor. For a tumor-sized object, the detection limit in a single scan at high dose is about $0.5\,\mathrm{mg\,Fe/ml}$. The reference dose in our study lies at or slightly below this limit. A soft spectrum and photon counting each improve the CNR by a factor of about $1.2$. Moreover, higher cell density and higher iron loading per cell have an even greater effect. At the upper end of the published loading range, we therefore consider it realistic to verify delivery during the intervention. The next step is experimental validation with phantoms on a C-arm system.
 
-% =====================================================================
 \section*{Code and data availability}
-The complete pipeline, intermediate results, and figure sources are public
-(MIT-licensed), with an audit dashboard at
-\url{https://akmaier.github.io/SPIONvsXRay/}. The GPU OpenCL detector, noise
-generator, analytic fan projector, water precorrection tool, and back-projector
-are available in CONRAD.
+The complete pipeline, results, and figure sources are publicly available under the MIT license at \url{https://github.com/akmaier/SPIONvsXRay}. In addition, we provide a dashboard with all intermediate results at \url{https://akmaier.github.io/SPIONvsXRay/}.
 
-
-% =====================================================================
-\begin{thebibliography}{9}
-\scriptsize
-\setlength{\itemsep}{2pt}
+\begin{thebibliography}{99}
+\footnotesize
+\setlength{\itemsep}{3pt}
 \setlength{\parsep}{0pt}
-\setlength{\parskip}{-1.1ex}
-\bibitem{Maier2013} A.~Maier et al., ``CONRAD -- a software framework for cone-beam
-imaging in radiology,'' \emph{Medical Physics} \textbf{40}(11), 111914 (2013).
-\href{https://doi.org/10.1118/1.4824926}{doi:10.1118/1.4824926}
+\setlength{\parskip}{0pt}
+\bibitem{Tietze2013} R.~Tietze et al., ``Efficient drug-delivery using magnetic nanoparticles -- biodistribution and therapeutic effects in tumour bearing rabbits,'' \emph{Nanomedicine: NBM} \textbf{9}(7), 961--971 (2013). \href{https://doi.org/10.1016/j.nano.2013.05.001}{doi:10.1016/j.nano.2013.05.001}
+\bibitem{Willemink2018} M.~J.~Willemink et al., ``Photon-counting CT: technical
+principles and clinical prospects,'' \emph{Radiology} \textbf{289}(2), 293--312
+(2018). \href{https://doi.org/10.1148/radiol.2018172656}{doi:10.1148/radiol.2018172656}
+\bibitem{Goldmann2026} F.~Goldmann et al., ``Challenging Hounsfield Unit cutoffs: spectral thresholding for synthetic coronary plaque phantoms on photon-counting CT,'' \emph{J. Med. Imaging} \textbf{13}(2), 024003 (2026). \href{https://doi.org/10.1117/1.JMI.13.2.024003}{doi:10.1117/1.JMI.13.2.024003}
+\bibitem{Ahmad2017} M.~Ahmad et al., ``Assessment of a photon-counting detector for a dual-energy C-arm angiographic system,'' \emph{Med. Phys.} \textbf{44}(11), 5938--5948 (2017). \href{https://doi.org/10.1002/mp.12517}{doi:10.1002/mp.12517}
+\bibitem{Faby2015} S.~Faby, S.~Kuchenbecker, S.~Sawall, D.~Simons, H.-P.~Schlemmer, M.~Lell, and M.~Kachelrie\ss, ``Performance of today's dual energy CT and future multi energy CT in virtual non-contrast imaging and in iodine quantification: A simulation study,'' \emph{Med. Phys.} \textbf{42}(7), 4349--4366 (2015). \href{https://doi.org/10.1118/1.4922654}{doi:10.1118/1.4922654}
+\bibitem{DeMan2007} B.~De~Man et al., ``CatSim: a new computer assisted tomography simulation environment,'' \emph{Proc. SPIE} \textbf{6510}, 65102G (2007). \href{https://doi.org/10.1117/12.710713}{doi:10.1117/12.710713}
 \bibitem{Heinen2026} L.~Heinen et al., ``Ultrasound-assisted size tuning of
 polyacrylic acid coated magnetic nanoparticle clusters for biomedical
 applications,'' \emph{Ultrasonics Sonochemistry} \textbf{130}, 107876 (2026).
 \href{https://doi.org/10.1016/j.ultsonch.2026.107876}{doi:10.1016/j.ultsonch.2026.107876}
-\bibitem{Rose} A.~Rose, \emph{Vision: Human and Electronic}, Plenum Press, New York
-(1973). ISBN 978-0-306-30732-4
-\bibitem{Willemink2018} M.~J.~Willemink et al., ``Photon-counting CT: technical
-principles and clinical prospects,'' \emph{Radiology} \textbf{289}(2), 293--312
-(2018). \href{https://doi.org/10.1148/radiol.2018172656}{doi:10.1148/radiol.2018172656}
-\bibitem{Rohkohl2009} C.~Rohkohl, B.~Keck, H.~G.~Hofmann, and J.~Hornegger,
-``Technical Note: RabbitCT -- an open platform for benchmarking 3D cone-beam
-reconstruction algorithms,'' \emph{Medical Physics} \textbf{36}(9), 3940--3944
-(2009). \href{https://doi.org/10.1118/1.3180956}{doi:10.1118/1.3180956}
-\bibitem{Tapiovaara1985} M.~J.~Tapiovaara and R.~F.~Wagner, ``SNR and DQE analysis
-of broad spectrum X-ray imaging,'' \emph{Phys. Med. Biol.} \textbf{30}(6), 519--529
-(1985). \href{https://doi.org/10.1088/0031-9155/30/6/002}{doi:10.1088/0031-9155/30/6/002}
+\bibitem{Maier2013} A.~Maier et al., ``CONRAD -- a software framework for cone-beam
+imaging in radiology,'' \emph{Medical Physics} \textbf{40}(11), 111914 (2013).
+\href{https://doi.org/10.1118/1.4824926}{doi:10.1118/1.4824926}
+\bibitem{Manhart2013} M.~T.~Manhart et al., ``Dynamic Iterative Reconstruction for Interventional 4-D C-Arm CT Perfusion Imaging,'' \emph{IEEE Trans. Med. Imaging} \textbf{32}(7), 1336--1348 (2013). \href{https://doi.org/10.1109/TMI.2013.2257178}{doi:10.1109/TMI.2013.2257178}
 \bibitem{Salmon2011} J.~K.~Salmon et al., ``Parallel random numbers: as easy as
 1,2,3,'' in \emph{Proc. SC'11}, ACM (2011).
 \href{https://doi.org/10.1145/2063384.2063405}{doi:10.1145/2063384.2063405}
@@ -650,13 +283,15 @@ of broad spectrum X-ray imaging,'' \emph{Phys. Med. Biol.} \textbf{30}(6), 519--
 generating Poisson random variables,'' \emph{Insurance: Mathematics and Economics}
 \textbf{12}(1), 39--45 (1993).
 \href{https://doi.org/10.1016/0167-6687(93)90997-4}{doi:10.1016/0167-6687(93)90997-4}
-\bibitem{Maier2019} A.~Maier et al., ``A gentle introduction to deep learning in
-medical image processing,'' \emph{Z. Med. Phys.} \textbf{29}(2), 86--101 (2019).
-\href{https://doi.org/10.1016/j.zemedi.2018.12.003}{doi:10.1016/j.zemedi.2018.12.003}
-\bibitem{Goldmann2026} F.~Goldmann et al., ``Challenging Hounsfield Unit cutoffs: spectral thresholding for synthetic coronary plaque phantoms on photon-counting CT,'' \emph{J. Med. Imaging} \textbf{13}(2), 024003 (2026). \href{https://doi.org/10.1117/1.JMI.13.2.024003}{doi:10.1117/1.JMI.13.2.024003}
-\bibitem{Manhart2013} M.~T.~Manhart et al., ``Dynamic Iterative Reconstruction for Interventional 4-D C-Arm CT Perfusion Imaging,'' \emph{IEEE Trans. Med. Imaging} \textbf{32}(7), 1336--1348 (2013). \href{https://doi.org/10.1109/TMI.2013.2257178}{doi:10.1109/TMI.2013.2257178}
-\bibitem{Faby2015} S.~Faby, S.~Kuchenbecker, S.~Sawall, D.~Simons, H.-P.~Schlemmer, M.~Lell, and M.~Kachelrie\ss, ``Performance of today's dual energy CT and future multi energy CT in virtual non-contrast imaging and in iodine quantification: A simulation study,'' \emph{Med. Phys.} \textbf{42}(7), 4349--4366 (2015). \href{https://doi.org/10.1118/1.4922654}{doi:10.1118/1.4922654}
-\bibitem{DeMan2007} B.~De~Man et al., ``CatSim: a new computer assisted tomography simulation environment,'' \emph{Proc. SPIE} \textbf{6510}, 65102G (2007). \href{https://doi.org/10.1117/12.710713}{doi:10.1117/12.710713}
+\bibitem{Tapiovaara1985} M.~J.~Tapiovaara and R.~F.~Wagner, ``SNR and DQE analysis
+of broad spectrum X-ray imaging,'' \emph{Phys. Med. Biol.} \textbf{30}(6), 519--529
+(1985). \href{https://doi.org/10.1088/0031-9155/30/6/002}{doi:10.1088/0031-9155/30/6/002}
+\bibitem{Rohkohl2009} C.~Rohkohl, B.~Keck, H.~G.~Hofmann, and J.~Hornegger,
+``Technical Note: RabbitCT -- an open platform for benchmarking 3D cone-beam
+reconstruction algorithms,'' \emph{Medical Physics} \textbf{36}(9), 3940--3944
+(2009). \href{https://doi.org/10.1118/1.3180956}{doi:10.1118/1.3180956}
+\bibitem{Rose} A.~Rose, \emph{Vision: Human and Electronic}, Plenum Press, New York
+(1973). ISBN 978-0-306-30732-4
 \bibitem{Wunderlich2008} A.~Wunderlich and F.~Noo, ``Image covariance and lesion detectability in direct fan-beam x-ray computed tomography,'' \emph{Phys. Med. Biol.} \textbf{53}(10), 2471--2493 (2008). \href{https://doi.org/10.1088/0031-9155/53/10/002}{doi:10.1088/0031-9155/53/10/002}
 \end{thebibliography}
 

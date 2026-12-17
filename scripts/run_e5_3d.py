@@ -63,7 +63,7 @@ PCD_BINS = None         # filled from optimum.json
 # c_Fe [mg Fe/ml] = pg_fe * density[cells/cm^3] * 1e-9.
 PG_FE_SPION_I_FRESH = 8.23
 TUMOR_RADIUS_MM = 12.0
-TUMOR_CENTER_VOX = (150, 150, 128)   # (z, y, x) neck soft tissue (rabbit3d.py)
+TUMOR_CENTER_VOX = (150, 150, 128)   # (z, y, x) inside the posterior skull (rabbit3d.py)
 
 
 def _cls(pkg, name):
@@ -239,10 +239,15 @@ def tumor_mask(soft_mask):
 # ---------------------------------------------------------------------------
 # Spectral model (mirrors run_detectability.polychromatic_accumulators etc.)
 # ---------------------------------------------------------------------------
-def load_optimum():
+def load_optimum(baseline=False):
     import json
     with open(ROOT / "results" / "spectral" / "optimum.json") as f:
         opt = json.load(f)
+    if baseline:                       # the same 90 kVp reference + bins as Study A/B
+        from run_detectability import load_spectrum
+        sp = load_spectrum("baseline")
+        opt = dict(opt, kvp=sp["kvp"], filters=sp["filters"], filter="Al2.5",
+                   pcd_bin_edges_kev=list(sp["bin_edges"]))
     kvp = float(opt["kvp"])
     filters = [tuple(x) for x in opt["filters"]]
     edges = np.array(opt["pcd_bin_edges_kev"], float)
@@ -383,8 +388,28 @@ def bg_shell_mask(tmask, soft_mask):
     return shell
 
 
+def object_noise(diff, tmask, shell, body, water, max_mm=60.0, min_body=0.95):
+    """Object-level noise [HU] from ONE scan: std of (tumor-shaped mean - shell mean)
+    over positions of the tumor template inside the body near the tumor. diff has the
+    anatomy removed, so any tissue serves as background. Same role as
+    run_single_scan_cnr.object_std in 2D. Returns (noise_hu, n_positions)."""
+    from scipy.signal import fftconvolve
+    flip = (slice(None, None, -1),) * 3
+    z0, y0, x0 = TUMOR_CENTER_VOX
+    h = 22                                             # template half-width [voxels]
+    box = (slice(z0 - h, z0 + h + 1), slice(y0 - h, y0 + h + 1), slice(x0 - h, x0 + h + 1))
+    t, b = tmask[box].astype(np.float64), shell[box].astype(np.float64)
+    assert t.sum() == tmask.sum() and b.sum() == shell.sum(), "template box too small"
+    est = fftconvolve(diff, (t / t.sum() - b / b.sum())[flip], mode="same")
+    frac = fftconvolve(body.astype(np.float64), (t / t.sum())[flip], mode="same")
+    g = np.indices(diff.shape)
+    dist = VOXEL_MM * np.sqrt((g[0] - z0) ** 2 + (g[1] - y0) ** 2 + (g[2] - x0) ** 2)
+    ok = (frac >= min_body) & (dist <= max_mm)
+    return 1000.0 * float(est[ok].std()) / (water + 1e-12), int(ok.sum())
+
+
 # ---------------------------------------------------------------------------
-def run(sanity=False, reps=1, n_views=180):
+def run(sanity=False, reps=1, n_views=180, baseline=False):
     os.makedirs(OUTDIR, exist_ok=True)
     import matplotlib
     matplotlib.use("Agg")
@@ -395,7 +420,8 @@ def run(sanity=False, reps=1, n_views=180):
         print("OpenCL NOT available -- aborting (E5 requires the CL cone pipeline).")
         sys.exit(1)
 
-    kvp, filters, edges, opt = load_optimum()
+    kvp, filters, edges, opt = load_optimum(baseline)
+    tag = "_baseline" if baseline else ""
     E, s = spectrum_at_optimum(kvp, filters)
     global PCD_BINS
     PCD_BINS = edges
@@ -436,6 +462,7 @@ def run(sanity=False, reps=1, n_views=180):
     print(f"[E5] PCD matched-filter weights: {np.round(w, 4)}")
 
     shell = bg_shell_mask(tmask, soft_mask)
+    body = sum(base_vols.values()) > 0
     print(f"[E5] background shell voxels: {int(shell.sum())}")
 
     # ---- no-iron reference recon per detector (computed ONCE) -----------------
@@ -477,16 +504,24 @@ def run(sanity=False, reps=1, n_views=180):
             msig = measure_iron_signal(rec_nl, rec0[detector], tmask, shell)
             water = msig["water"]
             # (b) noisy recons -> quantum noise (std of bg on noisy - noiseless)
-            noises = []
+            noises = []; obj = []
             for seed in range(max(1, reps)):
                 sino_n = line_integral(acc, detector, seed, w, bh, noiseless=False)
                 rec_n = fdk_from_sino(sino_n, geo)
                 nz = rec_n - rec_nl                        # anatomy cancels
                 noises.append(1000.0 * float(nz[shell].std()) / (water + 1e-12))
+                np.savez_compressed(os.path.join(OUTDIR, f"e5_noise_{dens_label}_{detector}{tag}.npz"),
+                                    nz=nz.astype(np.float32), water=water)
+                obj.append(object_noise(nz, tmask, shell, body, water))
             noise_hu = float(np.mean(noises))
             cnr = abs(msig["delta_hu"]) / (noise_hu + 1e-9)
             row[detector] = dict(delta_hu=msig["delta_hu"], noise_hu=noise_hu,
-                                 cnr=cnr, water=water)
+                                 cnr=cnr, water=water,
+                                 noise_obj_hu=float(np.mean([o[0] for o in obj])),
+                                 n_obj_positions=obj[0][1])
+            row[detector]["cnr_obj"] = abs(msig["delta_hu"]) / row[detector]["noise_obj_hu"]
+            print(f"      object noise {row[detector]['noise_obj_hu']:.2f} HU over "
+                  f"{obj[0][1]} positions -> object CNR {row[detector]['cnr_obj']:.2f}")
             print(f"[E5][{dens_label} c_Fe={c_fe:.2f} mg/ml][{detector}] "
                   f"DeltaHU={row[detector]['delta_hu']:+.1f}  "
                   f"noiseHU={noise_hu:.2f}  CNR={cnr:.2f}")
@@ -524,7 +559,12 @@ def run(sanity=False, reps=1, n_views=180):
                      f"SPION I fresh {dens_label} (c_Fe={c_fe:.2f} mg Fe/ml, "
                      f"tumor {tumor_vol_cm3:.1f} cm^3)", fontsize=12)
         fig.tight_layout(rect=[0, 0, 1, 0.94])
-        p = os.path.join(OUTDIR, f"e5_recon_{dens_label}.png")
+        # slices for the publication figure (src/make_paper_figures.py: fig_3d)
+        np.savez_compressed(os.path.join(OUTDIR, f"e5_slices_{dens_label}{tag}.npz"),
+                            eid=recs["EID"][zc], pcd=recs["PCD"][zc], iron_hu=iron_hu,
+                            outline=outline, water_eid=row["EID"]["water"],
+                            water_pcd=row["PCD"]["water"], voxel_mm=VOXEL_MM)
+        p = os.path.join(OUTDIR, f"e5_recon_{dens_label}{tag}.png")
         fig.savefig(p, dpi=120); plt.close(fig)
         print(f"[E5] wrote {p}")
         row["png"] = p
@@ -552,7 +592,7 @@ def run(sanity=False, reps=1, n_views=180):
         n0=n0, reps=reps, pcd_weights=[float(x) for x in w],
         runs=[{k: (v if not isinstance(v, dict) else v)
                for k, v in r.items() if k != "png"} for r in runs])
-    jpath = os.path.join(OUTDIR, "e5_results.json")
+    jpath = os.path.join(OUTDIR, f"e5_results{tag}.json")
     with open(jpath, "w") as f:
         json.dump(meta, f, indent=2)
     print(f"\n[E5] wrote {jpath}")
@@ -565,5 +605,6 @@ if __name__ == "__main__":
                     help="single noiseless sanity run at 3e8 cells")
     ap.add_argument("--reps", type=int, default=1, help="noise realizations per cell")
     ap.add_argument("--views", type=int, default=180, help="projection views over 360")
+    ap.add_argument("--baseline", action="store_true", help="90 kVp / Al 2.5 reference")
     args = ap.parse_args()
-    run(sanity=args.sanity, reps=args.reps, n_views=args.views)
+    run(sanity=args.sanity, reps=args.reps, n_views=args.views, baseline=args.baseline)

@@ -688,3 +688,17 @@ SID/SDD, detector geometry, PCD bin thresholds). Updated `SPEC.md` §5/§8 and
   `setup_pyconrad()` starts the JVM and downloads CONRAD.jar on this Mac.
 - Verify the Python-side pyconrad API (ClassGetter, grid/NumPy interop) and that
   the tutorial physics classes are present in the shipped CONRAD.jar.
+
+---
+
+## 2026-12-17 — Camera-ready: single-scan object CNR, reference dose, 3D tumor position
+
+- **CNR (user):** one scan, object level. Noise = std of the insert-shaped mean over
+  positions in the noise image of that scan (`scripts/run_single_scan_cnr.py` ->
+  `results/single_scan/`). Same definition in 3D (`scripts/run_e5_3d.py`).
+  Rose-5 limits (optimum, high dose, no bone): 0.55 (EID) / 0.45 (PCD) mg Fe/ml.
+- **Reference dose corrected:** "6 mg SPIONs" is whole-particle mass, so the coating counts:
+  c_Fe = 0.75 * 0.724 * (1 - phi) = **0.46 (SPION I) / 0.35 (SPION II)** mg Fe/ml.
+  The earlier 0.54 left the coating out (also in SPEC 5.2 and config.tumor_iron_conc,
+  which only the early c_form sweep uses). Studies A and B do not depend on it.
+- **3D tumor** lies inside the posterior skull, not in the neck; text corrected.

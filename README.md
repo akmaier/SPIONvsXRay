@@ -52,9 +52,8 @@ Two phantoms, one comparable C-arm geometry:
   **nanoparticle-loaded soft tissue** (magnetite Fe₃O₄ core **+ PAA coating**
   added to the tissue matrix, so a zero-iron insert equals background and all
   contrast is iron).
-- **Rabbit case (3D, planned).** The real **RabbitCT** rabbit volume (see below)
-  as anatomy, imaged with the real RabbitCT C-arm geometry — the disc study uses
-  a 2D slice of the same acquisition for direct comparability.
+- **Rabbit case (3D).** The real **RabbitCT** rabbit volume (see below)
+  as anatomy, imaged with an ideal circular cone-beam geometry (750/1200 mm, 180 views, 1.2 mm voxels).
 
 **Dose model** — a *delivered mass*, not a fixed vial concentration: anchored at
 **6 mg SPIONs for the 10 mg/ml formulation**, spread over an 8 cm³ tumor, scaled
@@ -89,27 +88,20 @@ two biological distributions, run as a single directly-comparable factor:
 **Detectability study** (a multi-factor effects study, *not* a mathematical
 factorial): formulation conc. {0, 0.5, 1, 2, 5, 10, 20 mg/ml} × detector {EID,
 multi-bin PCD} × bone {absent, present} × dose {low 20 000, high 100 000
-photons/px} × distribution {homogeneous, vessel}, with **30 noise realizations**
-per cell. Water beam-hardening precorrection and the minimal short scan are
+photons/px} × distribution {homogeneous, vessel}, with **one scan** per cell (object-level CNR measured inside that image). Water beam-hardening precorrection and the minimal short scan are
 **always on** (not factors). Detectability reported as **ΔHU and CNR** (Rose ≥ 3–5).
 See [`SPEC.md`](SPEC.md) for full parameters.
 
 ## Key findings so far
 
-- **SPIONs sit right at the CT detection limit at the realistic dose.** Iron
-  tumor contrast is ~3.4 HU (EID) / ~4.7 HU (PCD) at the realistic 6 mg dose and
-  ~7–9 HU at 2× dose. Detectability crosses the Rose criterion (CNR ≈ 5) *exactly*
-  at the realistic dose (c_Fe ≈ 0.54 mg Fe/ml: CNR 5.4 EID / 5.1 PCD @ 70 000
-  photons/px, 0.5 mm voxels) — the 6 mg SPION load is a borderline, not a
-  comfortable, detection. *(GPU 0.5 mm detectability run, 30 noise realizations/cell,
-  70 000 photons reference dose; `results/factorial/`. These headline numbers predate
-  the dose/distribution/per-formulation redesign — pending regeneration.)*
-- **Neither photon-counting nor beam-hardening correction lowers the threshold.**
-  All four cells (EID/PCD × BH off/on) share the same detection limit
-  (~0.54 mg Fe/ml). PCD's matched-filter energy weighting delivers its ideal
-  ~1.3× CNR gain only at 2× dose (c_Fe 1.09: PCD CNR 11.5 vs EID 8.8 = 1.31×);
-  at the realistic limit the gain is swamped by noise. BH correction changes iron
-  detectability negligibly — iron contrast is not a beam-hardening artifact.
+- **SPIONs sit at the C-arm CT detection limit at the realistic dose.** The object CNR in
+  one scan reaches the Rose criterion (5) at **0.45 mg Fe/ml (PCD)** and **0.55 mg Fe/ml
+  (EID)** at high dose, and at 0.98 / 1.24 at low dose (70 kVp, 1 mm Al, no bone,
+  uncertainty about 15 %). The reference dose (6 mg particles in
+  8 cm³) is 0.46 mg Fe/ml for SPION I and 0.35 for SPION II.
+  *(`scripts/run_single_scan_cnr.py` → `results/single_scan/`)*
+- **Photon counting gives about 1.2×** (1.21× measured at the optimum, 1.25× at the
+  90 kVp baseline, 1.24× for the ideal observer).
 - **Iron has no usable K-edge** (7.1 keV) → contrast is photoelectric and lives
   at low energy. Optimal mono energy ≈ 30 keV; **lower kVp helps** (60 kVp =
   1.34× the 90 kVp ideal CNR), **hardening filters hurt** (Sn → 0.58×); the

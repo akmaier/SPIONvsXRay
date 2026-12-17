@@ -3,27 +3,17 @@
 Reads the COMPLETED results on disk and regenerates every paper figure and table:
 
   Figures  (paper/figures/*.pdf  [vector]  +  docs/assets/*.png  [dashboard])
-    fig_physics          mu(E) iron-oxide vs soft tissue + 70/90 kVp spectra; mono dHU
-    fig_phantom_recon    Study A phantom recon, EID vs PCD, noise-free + 1 realization
-    fig_studyA_cnr       CNR vs tumor c_Fe, EID vs PCD (optimum), density range, Rose 5
-    fig_density_montage  loading x density {1e8,3e8,1e9} recon montage, EID + PCD
-    fig_studyB           CNR vs vessel level, EID vs PCD, optimum vs baseline, high dose
-    fig_spectral         analytic ideal-observer iron CNR vs kVp per Al filter, EID vs
-                         PCD (shared y), optimum marked on PCD (read from optimum.json)
-    fig_eid_vs_pcd       PCD/EID CNR ratio across configs, optimum vs baseline
+    fig_physics      mu(E) + 70/90 kVp spectra; monoenergetic delta-HU
+    fig_recon        Study A phantom, EID/PCD x three cell densities, plus one noisy scan
+    fig_cnr          object CNR from one scan, Study A and Study B, Rose 5
+    fig_spectral     ideal-observer iron CNR vs kVp per Al filter (optimum.json)
+    fig_3d           rabbit slice: EID, PCD, iron only
 
   Tables  (paper/tables/*.tex, booktabs)
-    tab_composition      magnetite Fe3O4 + PAA, phi per formulation, c_Fe->c_NP example
-    tab_loading_density  8 loading configs x {1e8,3e8,1e9} c_Fe grid
-    tab_thresholds       Rose CNR>=5 lowest detectable c_Fe per detector/density/dose
-    tab_cnr              PCD/EID CNR per config, optimum & baseline
+    tab_composition, tab_loading_density, tab_thresholds (Rose-5 limits), tab_cnr
 
-IMPORTANT: only bone=False (with_bone False) cells are used for detectability -- the
-bone rod corrupts the c0 reference (CNR 40-600) and is a known limitation, not a result.
-
-The physics/recon figures (fig_physics, fig_phantom_recon, fig_density_montage) require
-a live CONRAD (pyconrad) session and MUST run from the src/ directory. The data-driven
-figures and all tables read only the persisted JSON and always regenerate.
+Detectability is read from results/single_scan/ (scripts/run_single_scan_cnr.py): one
+scan per cell, object-level noise measured inside that image. Run from src/.
 """
 from __future__ import annotations
 import json
@@ -32,11 +22,13 @@ import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
+from matplotlib import patheffects
 from matplotlib import gridspec
 import numpy as np
 
 import conrad_backend
-from config import (tumor_iron_conc, FE_FRACTION, PAA_MASS_FRAC_BY_FORMULATION,
+from config import (tumor_iron_conc, FE_FRACTION, DELIVERED_AT_10_MG, TUMOR_VOLUME_CM3, PAA_MASS_FRAC_BY_FORMULATION,
                     CELLULAR_LOADING, CELL_DENSITY_LEVELS, cfe_from_loading,
                     nanoparticle_conc_from_fe, STUDY_B_VESSEL_LEVELS,
                     VESSEL_VOLUME_FRACTION, DOSE_LEVELS)
@@ -45,7 +37,8 @@ REPO = conrad_backend.REPO_ROOT
 FIGDIR = str(REPO / "paper" / "figures")
 DASHDIR = str(REPO / "docs" / "assets")
 TABDIR = str(REPO / "paper" / "tables")
-DET = str(REPO / "results" / "detectability")
+SCAN = str(REPO / "results" / "single_scan")     # object CNR from ONE scan
+TEXT_W = 6.75                                    # SPIE text width [in]: print size = figure size
 for d in (FIGDIR, DASHDIR, TABDIR):
     os.makedirs(d, exist_ok=True)
 
@@ -53,14 +46,14 @@ for d in (FIGDIR, DASHDIR, TABDIR):
 # Global style: clean, legible, colorblind-safe (Okabe-Ito derived).
 # ----------------------------------------------------------------------------
 plt.rcParams.update({
-    # Base sizes raised ~35% for in-figure legibility (reviewer request).
-    "font.size": 13, "font.family": "sans-serif",
-    "axes.labelsize": 14, "axes.titlesize": 14,
-    "xtick.labelsize": 12, "ytick.labelsize": 12, "legend.fontsize": 12,
-    "axes.grid": True, "grid.alpha": 0.3, "grid.linewidth": 0.6,
+    # Figures are drawn at their printed size, so these are real point sizes on paper.
+    "font.size": 9, "font.family": "sans-serif",
+    "axes.labelsize": 9.5, "axes.titlesize": 9.5,
+    "xtick.labelsize": 8.5, "ytick.labelsize": 8.5, "legend.fontsize": 8.5,
+    "axes.grid": True, "grid.alpha": 0.3, "grid.linewidth": 0.5,
     "axes.spines.top": False, "axes.spines.right": False,
-    "figure.dpi": 150, "savefig.bbox": "tight", "savefig.dpi": 150,
-    "legend.frameon": False, "axes.linewidth": 0.8,
+    "figure.dpi": 150, "savefig.bbox": "tight", "savefig.pad_inches": 0.02, "savefig.dpi": 300,
+    "legend.frameon": False, "axes.linewidth": 0.8, "legend.handlelength": 1.6,
 })
 EID_C = "#0072B2"      # blue   (Okabe-Ito) - energy-integrating
 PCD_C = "#D55E00"      # vermilion            - photon-counting
@@ -72,7 +65,7 @@ ROSE_C = "#CC79A7"     # reddish-purple - Rose threshold
 def _save(fig, name, png=True):
     fig.savefig(f"{FIGDIR}/{name}.pdf")
     if png:
-        fig.savefig(f"{DASHDIR}/{name}.png", dpi=140)
+        fig.savefig(f"{DASHDIR}/{name}.png", dpi=200)
     plt.close(fig)
     print(f"[fig] {name}.pdf" + (f" + {name}.png" if png else ""))
 
@@ -112,8 +105,8 @@ def fig_physics():
     opt_kvp = float(opt["kvp"]); opt_filters = [tuple(x) for x in opt["filters"]]
     bas = opt["baseline"]
     bas_kvp = float(bas["kvp"]); bas_filters = [tuple(x) for x in bas["filters"]]
-    opt_lab = _spec_label(opt_kvp, opt_filters) + " (optimum)"
-    bas_lab = _spec_label(bas_kvp, bas_filters) + " (baseline)"
+    opt_lab = "70 kVp, 1.0 mm Al (optimum)"
+    bas_lab = "90 kVp, 2.5 mm Al (baseline)"
 
     E70, f70 = spec.conrad_spectrum(opt_kvp)
     f70 = spec.apply_filters(E70, f70, opt_filters)            # current optimum
@@ -122,30 +115,33 @@ def fig_physics():
     f70n = f70 / f70.max()
     f90n = f90 / f90.max()
 
-    fig = plt.figure(figsize=(10.4, 3.7))
-    gs = gridspec.GridSpec(1, 2, width_ratios=[1.25, 1.0], wspace=0.52)
+    fig = plt.figure(figsize=(TEXT_W, 2.75))
+    gs = gridspec.GridSpec(1, 2, width_ratios=[1.25, 1.0], wspace=0.62)
 
     # (a) attenuation + spectra
     ax = fig.add_subplot(gs[0])
     ax.plot(E, mu_soft, color="#444", lw=2, label="soft tissue")
-    ax.plot(E, mu_tumor1, color=PCD_C, lw=1.8, label=r"tumor +1 mg Fe/ml")
-    ax.plot(E, mu_tumor10, color=PCD_C, lw=1.8, ls="--", label=r"tumor +10 mg Fe/ml")
+    ax.plot(E, mu_tumor1, color=PCD_C, lw=2.0, ls=":", label=r"tumor, 1 mg Fe/ml")
+    ax.plot(E, mu_tumor10, color=PCD_C, lw=1.8, ls="--", label=r"tumor, 10 mg Fe/ml")
     ax.set_xlabel("energy [keV]")
     ax.set_ylabel(r"linear attenuation $\mu$ [cm$^{-1}$]")
     ax.set_yscale("log")
     ax.set_xlim(20, 120)
-    ax.legend(loc="upper right", fontsize=11)
-    ax.set_title("(a) Iron-oxide contrast vs. spectra", fontsize=13, loc="left")
+    ax.set_title("(a) Attenuation and spectra", loc="left")
+    ax.set_yticks([0.2, 0.3, 0.5, 1.0]); ax.set_yticklabels(["0.2", "0.3", "0.5", "1.0"])
+    ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 
     axr = ax.twinx()
     axr.grid(False)
     axr.fill_between(E70, 0, f70n, color=OPT_C, alpha=0.18)
     axr.plot(E70, f70n, color=OPT_C, lw=1.2, label=opt_lab)
     axr.plot(E90, f90n, color=BASE_C, lw=1.2, ls="-", label=bas_lab)
-    axr.set_ylabel("normalized photon flux", fontsize=12)
-    axr.set_ylim(0, 1.05)
+    axr.set_ylabel("normalized photon flux")
+    axr.set_ylim(0, 2.0); axr.set_yticks([0, 0.5, 1.0])
     axr.spines["top"].set_visible(False)
-    axr.legend(loc="center right", fontsize=10, bbox_to_anchor=(1.0, 0.62))
+    h = ax.get_legend_handles_labels(); hr = axr.get_legend_handles_labels()
+    axr.legend(h[0] + hr[0], h[1] + hr[1], loc="upper right", fontsize=8, labelspacing=0.25,
+               borderaxespad=0.0)
 
     # (b) mono dHU vs c_Fe at 3 mono energies
     axb = fig.add_subplot(gs[1])
@@ -155,10 +151,10 @@ def fig_physics():
         oxm = float(materials.oxide_contrast_massatten(np.array([Emono]))[0])
         dHU = 1000.0 * (1e-3 * cfe * oxm) / mu_w
         axb.plot(cfe, dHU, color=col, lw=1.8, label=f"{Emono:.0f} keV")
-    axb.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg/ml]")
-    axb.set_ylabel(r"mono. iron contrast $\Delta$HU")
-    axb.legend(title="mono energy", fontsize=11, title_fontsize=11)
-    axb.set_title("(b) Monoenergetic iron contrast", fontsize=13, loc="left")
+    axb.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg Fe/ml]")
+    axb.set_ylabel(r"iron contrast $\Delta$HU")
+    axb.legend(title="energy", title_fontsize=8.5)
+    axb.set_title("(b) Monoenergetic contrast", loc="left")
 
     _save(fig, "fig_physics")
     # headline: dHU at 60 keV for 1 mg Fe/ml
@@ -170,16 +166,6 @@ def fig_physics():
 # ============================================================================
 # Recon helpers (live CONRAD)
 # ============================================================================
-def _noise_free_sino(acc, det, rf):
-    if det == "EID":
-        return -np.log(np.clip(acc["S_det"], 1e-6, None) / acc["S_air"])
-    w = rf._pcd_weights(acc)
-    M = np.zeros_like(acc["S_det"]); Ma = 0.0
-    for b, (cd, ca) in enumerate(zip(acc["C_det"], acc["C_air"])):
-        M += w[b] * cd; Ma += w[b] * ca
-    return -np.log(np.clip(M, 1e-6, None) / max(Ma, 1e-6))
-
-
 def _to_hu(img, sp, roi_mm=8.0):
     N = img.shape[0]
     yy, xx = np.mgrid[0:N, 0:N]
@@ -189,10 +175,17 @@ def _to_hu(img, sp, roi_mm=8.0):
     return 1000.0 * (img - mu_w) / mu_w, c
 
 
+def _bh_recon(acc, det, geo, rf, seed=None):
+    """Recon of one noisy scan (seed) or of the noise-free data (seed=None)."""
+    import conrad_ct
+    bh = rf.bh_poly_for(acc, det)
+    return conrad_ct.fbp(rf.line_integral(acc, det, seed or 0, bh, noiseless=seed is None), geo)
+
+
 # ============================================================================
-# FIGURE 2 -- Study A phantom recon: EID vs PCD, noise-free + one realization
+# FIGURE -- phantom recon: EID/PCD rows x three densities (noise-free) + one scan
 # ============================================================================
-def fig_phantom_recon():
+def fig_recon():
     import conrad_ct
     import conrad_phantom
     import conrad_project as cp
@@ -201,305 +194,165 @@ def fig_phantom_recon():
     opt = _load(str(REPO / "results" / "spectral" / "optimum.json"))
     kvp = float(opt["kvp"]); filters = [tuple(x) for x in opt["filters"]]
     edges = tuple(opt["pcd_bin_edges_kev"])
+    dens = [("1e8", r"$10^{8}$"), ("3e8", r"$3{\times}10^{8}$"), ("1e9", r"$10^{9}$")]
 
-    # Study A loading phantom at the mid density, high dose, bone omitted for display.
-    scene, inserts = conrad_phantom.build_phantom(loading=True,
-                                                  density=CELL_DENSITY_LEVELS["1e9"],
-                                                  with_bone=False)
-    geo = conrad_ct.fan_geometry(n_pix=512, short_scan=True)
-    base, geo = cp.project_base_materials(inserts, geo)
-    sp = geo["voxel_mm"]
-    n0 = DOSE_LEVELS["high"]
-    acc = rf.polychromatic_accumulators(base, kvp=kvp, filters=filters, n0=n0,
-                                        bin_edges=edges)
-
-    panels = {}
-    for det in ("EID", "PCD"):
-        bh = rf.bh_poly_for(acc, det)
-        nf = _noise_free_sino(acc, det, rf)
-        nf = np.polyval(bh, nf)
-        panels[(det, "noise-free")] = conrad_ct.fbp(nf, geo)
-        panels[(det, "1 realization")] = conrad_ct.fbp(
-            rf.line_integral(acc, det, seed=7, bh_polys=bh), geo)
-
-    WIN = 20
-    fig, ax = plt.subplots(2, 2, figsize=(7.4, 7.7))
-    order = [("EID", "noise-free"), ("PCD", "noise-free"),
-             ("EID", "1 realization"), ("PCD", "1 realization")]
-    for a, key in zip(ax.ravel(), order):
-        hu, c = _to_hu(panels[key], sp)
-        im = a.imshow(hu, cmap="gray", vmin=-WIN, vmax=WIN)
-        a.set_title(f"{key[0]} - {key[1]}", fontsize=14)
-        a.axis("off")
-    # label the highest-iron insert on the top-left panel
-    hu, c = _to_hu(panels[("EID", "noise-free")], sp)
-    for ins in inserts:
-        if ins.get("c_fe", 0) and ins["c_fe"] > 0:
-            cx, cy = ins["center_mm"]
-            ax[0, 0].text(cx / sp + c, cy / sp + c + 16, f"{ins['c_fe']:.1f}",
-                          color="#ffd23b", fontsize=9, ha="center", va="center")
-    cbar = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.02, shrink=0.85)
-    cbar.set_label("HU (iron window)", fontsize=12)
-    fig.suptitle("Study A phantom (cellular loading, density $10^9$/cm$^3$, high dose)\n"
-                 f"{_spec_label(kvp, filters)} optimum  ·  window [$-${WIN}, {WIN}] HU  ·  bone omitted for display",
-                 fontsize=13, y=0.99)
-    _save(fig, "fig_phantom_recon")
-
-
-# ============================================================================
-# FIGURE 3 -- Study A: CNR vs tumor c_Fe, EID vs PCD (optimum), density range
-# ============================================================================
-def fig_studyA_cnr():
-    a = _load(f"{DET}/study_a_optimum.json")
-    rows = _bone_off(a["rows"])
-    sp = a["spectrum"]; opt_lab = _spec_label(sp["kvp"], sp["filters"])
-    fig, ax = plt.subplots(figsize=(5.4, 3.9))
-
-    for det, col, mk in (("EID", EID_C, "o"), ("PCD", PCD_C, "s")):
-        rr = sorted([r for r in rows if r["detector"] == det and r["dose"] == "high"],
-                    key=lambda r: r["c_fe"])
-        ax.plot([r["c_fe"] for r in rr], [r["cnr"] for r in rr], mk,
-                color=col, ms=5, alpha=0.85, label=f"{det} (high dose)")
-        rrl = sorted([r for r in rows if r["detector"] == det and r["dose"] == "low"],
-                     key=lambda r: r["c_fe"])
-        ax.plot([r["c_fe"] for r in rrl], [r["cnr"] for r in rrl], mk,
-                color=col, ms=4, alpha=0.35, mfc="none", label=f"{det} (low dose)")
-
-    ax.axhline(5, color=ROSE_C, lw=1.4, ls="--")
-    ax.text(ax.get_xlim()[1], 5, " Rose CNR = 5", color=ROSE_C, fontsize=11,
-            va="bottom", ha="right")
-
-    # SPION I fresh (I_113_0h) marker: its c_Fe across the density range
-    fresh = [c for (lab, form, pg0, pg24) in CELLULAR_LOADING if lab == "I_113"
-             for c in [pg0]][0]
-    cfe_lo = cfe_from_loading(fresh, CELL_DENSITY_LEVELS["1e8"])
-    cfe_hi = cfe_from_loading(fresh, CELL_DENSITY_LEVELS["1e9"])
-    ax.axvspan(cfe_lo, cfe_hi, color="#f0e442", alpha=0.18, lw=0,
-               label="SPION I fresh, $10^{8}$-$10^{9}$/cm$^3$")
-    ax.axvline(cfe_from_loading(fresh, CELL_DENSITY_LEVELS["3e8"]), color="#B8860B",
-               lw=1.0, ls=":")
-
-    ax.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg/ml]")
-    ax.set_ylabel("CNR")
-    ax.set_title(f"Study A - cellular loading ({opt_lab} optimum)", fontsize=13)
-    ax.legend(fontsize=10, loc="upper left")
-    ax.set_ylim(bottom=0)
-    _save(fig, "fig_studyA_cnr")
-
-    # headline: max PCD CNR at high dose
-    pcdhi = [r["cnr"] for r in rows if r["detector"] == "PCD" and r["dose"] == "high"]
-    return max(pcdhi)
-
-
-# ============================================================================
-# FIGURE 4 -- density montage: loading x density recon, EID + PCD, noise-free
-# ============================================================================
-def fig_density_montage():
-    import conrad_ct
-    import conrad_phantom
-    import conrad_project as cp
-    import run_detectability as rf
-
-    opt = _load(str(REPO / "results" / "spectral" / "optimum.json"))
-    kvp = float(opt["kvp"]); filters = [tuple(x) for x in opt["filters"]]
-    edges = tuple(opt["pcd_bin_edges_kev"])
-    dens_keys = ["1e8", "3e8", "1e9"]
-    n0 = DOSE_LEVELS["high"]
-
-    grid = {}
-    sp = None
-    inserts_ref = None
-    for dk in dens_keys:
-        scene, inserts = conrad_phantom.build_phantom(loading=True,
-                                                      density=CELL_DENSITY_LEVELS[dk],
-                                                      with_bone=False)
+    WIN = 40
+    fig, ax = plt.subplots(2, 4, figsize=(TEXT_W, 3.5), gridspec_kw=dict(
+        wspace=0.03, hspace=0.03, left=0.035, right=0.90, top=0.87, bottom=0.01))
+    for j, (dk, lab) in enumerate(dens):
+        _, inserts = conrad_phantom.build_phantom(loading=True, with_bone=False,
+                                                  density=CELL_DENSITY_LEVELS[dk])
         geo = conrad_ct.fan_geometry(n_pix=512, short_scan=True)
         base, geo = cp.project_base_materials(inserts, geo)
-        sp = geo["voxel_mm"]; inserts_ref = inserts
-        acc = rf.polychromatic_accumulators(base, kvp=kvp, filters=filters, n0=n0,
-                                            bin_edges=edges)
-        for det in ("EID", "PCD"):
-            bh = rf.bh_poly_for(acc, det)
-            nf = np.polyval(bh, _noise_free_sino(acc, det, rf))
-            grid[(det, dk)] = conrad_ct.fbp(nf, geo)
-
-    WIN = 20
-    fig, ax = plt.subplots(2, 3, figsize=(9.6, 6.6))
-    dens_lab = {"1e8": r"$10^{8}$/cm$^3$", "3e8": r"$3{\times}10^{8}$/cm$^3$",
-                "1e9": r"$10^{9}$/cm$^3$"}
-    for i, det in enumerate(("EID", "PCD")):
-        for j, dk in enumerate(dens_keys):
-            hu, c = _to_hu(grid[(det, dk)], sp)
-            im = ax[i, j].imshow(hu, cmap="gray", vmin=-WIN, vmax=WIN)
-            ax[i, j].axis("off")
-            if i == 0:
-                ax[i, j].set_title(dens_lab[dk], fontsize=14)
-            if j == 0:
-                ax[i, j].text(-0.06, 0.5, det, transform=ax[i, j].transAxes,
-                              rotation=90, va="center", ha="center", fontsize=15,
-                              fontweight="bold")
-    cbar = fig.colorbar(im, ax=ax, fraction=0.022, pad=0.02, shrink=0.8)
-    cbar.set_label("HU (iron window)", fontsize=12)
-    fig.suptitle(f"Study A recon vs. tumor cell density (noise-free, {_spec_label(kvp, filters)})\n"
-                 f"iron scales with density  ·  window [$-${WIN}, {WIN}] HU  ·  bone omitted for display",
-                 fontsize=13, y=0.99)
-    _save(fig, "fig_density_montage")
+        sp = geo["voxel_mm"]
+        acc = rf.polychromatic_accumulators(base, kvp=kvp, filters=filters,
+                                            n0=DOSE_LEVELS["high"], bin_edges=edges)
+        cols = [(j, None, lab + " cells/cm$^3$\n(noise-free)")]
+        if dk == "1e9":
+            cols.append((3, 7, lab + " cells/cm$^3$\n(one scan)"))
+        for jj, seed, title in cols:
+            for i, det in enumerate(("EID", "PCD")):
+                hu, c = _to_hu(_bh_recon(acc, det, geo, rf, seed), sp)
+                a = ax[i, jj]
+                im = a.imshow(hu, cmap="gray", vmin=-WIN, vmax=WIN)
+                h = 84.0 / sp
+                a.set_xlim(c - h, c + h); a.set_ylim(c + h, c - h); a.axis("off")
+                if i == 0:
+                    a.set_title(title, fontsize=9)
+                if jj == 0:
+                    a.text(-0.06, 0.5, det, transform=a.transAxes, rotation=90,
+                           va="center", ha="center", fontsize=10, fontweight="bold")
+                if i == 0 and jj == 2:
+                    for ins in inserts:
+                        if ins.get("c_fe", 0) and ins["c_fe"] > 0:
+                            cx, cy = ins["center_mm"]
+                            k = 0.65                     # label inside the ring
+                            a.text(k * cx / sp + c, k * cy / sp + c, f"{ins['c_fe']:.1f}",
+                                   color="#ffd23b", fontsize=7.5, ha="center", va="center",
+                                   path_effects=[patheffects.withStroke(linewidth=1.2, foreground="black")])
+    cax = fig.add_axes([0.915, 0.12, 0.015, 0.66])
+    fig.colorbar(im, cax=cax).set_label("HU")
+    _save(fig, "fig_recon")
 
 
 # ============================================================================
-# FIGURE 5 -- Study B: CNR vs vessel level, EID vs PCD, optimum vs baseline
+# FIGURE -- object-level CNR from one scan: Study A (left) and Study B (right)
 # ============================================================================
-def fig_studyB():
-    opt = _load(f"{DET}/study_b_optimum.json")
-    base = _load(f"{DET}/study_b_baseline.json")
-    fig, ax = plt.subplots(figsize=(5.4, 3.9))
-
-    for data, sname, ls, alpha in ((opt, "optimum", "-", 1.0),
-                                    (base, "baseline", "--", 0.6)):
-        rows = _bone_off(data["rows"])
+def fig_cnr():
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_W, 3.0), sharey=True,
+                             gridspec_kw=dict(wspace=0.06))
+    for ax, st, xk in ((axes[0], "a", "c_fe"), (axes[1], "b", "c_fe")):
+        rows = _bone_off(_load(f"{SCAN}/study_{st}_optimum.json")["rows"])
         for det, col, mk in (("EID", EID_C, "o"), ("PCD", PCD_C, "s")):
-            rr = sorted([r for r in rows if r["detector"] == det and r["dose"] == "high"],
-                        key=lambda r: r["vessel_level"])
-            ax.plot([r["vessel_level"] for r in rr], [r["cnr"] for r in rr],
-                    mk + ls, color=col, ms=5, alpha=alpha,
-                    label=f"{det} ({sname})")
-
-    ax.axhline(5, color=ROSE_C, lw=1.4, ls="--")
-    ax.text(ax.get_xlim()[1], 5, " Rose CNR = 5", color=ROSE_C, fontsize=11,
-            va="bottom", ha="right")
-    ax.set_xlabel("vessel-local iron concentration [mg Fe/ml]")
-    ax.set_ylabel("CNR")
-    ax.set_title("Study B - fresh vascular injection (high dose)", fontsize=13)
-    ax.legend(fontsize=10, ncol=2, loc="upper left")
-    ax.set_ylim(bottom=0)
-    _save(fig, "fig_studyB")
-
-    pcd = [r["cnr"] for r in _bone_off(opt["rows"])
-           if r["detector"] == "PCD" and r["dose"] == "high"]
-    return max(pcd)
+            for dose, fill in (("high", col), ("low", "white")):
+                rr = sorted([r for r in rows if r["detector"] == det and r["dose"] == dose],
+                            key=lambda r: r[xk])
+                ax.plot([r[xk] for r in rr], [r["cnr_obj"] for r in rr], mk, color=col,
+                        mfc=fill, ms=3.6, mew=0.9, zorder=3, ls="-", lw=0.7, label=f"{det}, {dose} dose")
+        ax.axhline(5, color=ROSE_C, lw=1.4, ls="--", zorder=1)
+        ax.set_yscale("log"); ax.set_ylim(0.2, 150)
+        ax.set_yticks([0.5, 1, 2, 5, 10, 20, 50, 100])
+        ax.set_yticklabels(["0.5", "1", "2", "5", "10", "20", "50", "100"])
+        ax.minorticks_off()
+    a, b = axes
+    a.set_xscale("log"); a.set_xlim(0.07, 10)
+    a.set_xticks([0.1, 0.2, 0.5, 1, 2, 5, 10])
+    a.set_xticklabels(["0.1", "0.2", "0.5", "1", "2", "5", "10"]); a.minorticks_off()
+    # reference dose: 6 mg of whole particles in the tumor -> iron via the coating fraction
+    c_np = DELIVERED_AT_10_MG / TUMOR_VOLUME_CM3
+    ref = sorted(c_np * FE_FRACTION * (1 - p) for p in PAA_MASS_FRAC_BY_FORMULATION.values())
+    a.axvspan(*ref, color="#444", alpha=0.18, lw=0, zorder=0)
+    a.text(0.32, 120, "reference dose", rotation=90, fontsize=8, ha="right", va="top",
+           color="#444")
+    a.text(9.5, 5.3, "Rose CNR = 5", color="#A0527D", fontsize=8.5, ha="right", va="bottom")
+    a.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg Fe/ml]")
+    a.set_ylabel("object CNR (one scan)")
+    a.set_title("(a) Study A: cellular uptake", loc="left")
+    b.set_xlim(0.4, 1.6)
+    b.set_xticks([0.5, 0.7, 0.9, 1.1, 1.3, 1.5])
+    b.set_xticklabels(["5", "7", "9", "11", "13", "15"])
+    b.set_xlabel("vessel-local iron [mg Fe/ml]")
+    b.set_title("(b) Study B: vascular injection", loc="left")
+    b.legend(loc="lower right", ncol=1)
+    _save(fig, "fig_cnr")
 
 
 # ============================================================================
-# FIGURE 6 -- spectral sweep: CNR vs kVp per Al filter, EID vs PCD
+# FIGURE -- spectral sweep: ideal-observer CNR vs kVp per Al filter, EID vs PCD
 # ============================================================================
 def fig_spectral():
-    """Analytic ideal-observer iron CNR, EID vs PCD, per added-Al filter vs kVp.
-
-    Reads the corrected ideal-observer CNR table (optimum.json / sweep.csv), NOT
-    the old recon-measured CNR. Two panels share a y-axis so the ~1.2x PCD gain
-    at the 70 kVp / Al 1.0 optimum is read directly off the plot.
-    """
+    """Analytic ideal-observer iron CNR (optimum.json), shared y-axis."""
     opt = _load(str(REPO / "results" / "spectral" / "optimum.json"))
     table = opt["cnr_table"]
-    opt_kvp = float(opt["kvp"]); opt_filter = opt["filter"]      # e.g. 70, "Al1.0"
-    opt_lab = _spec_label(opt_kvp, opt["filters"])              # "70 kVp / Al 1.0"
-
+    okv, ofl = float(opt["kvp"]), opt["filter"]
     filters = ["Al1.0", "Al2.5", "Al5.0", "Al8.0"]
-    kvps = sorted(float(k) for k in table[filters[0]].keys())
-
-    def cnr(fl, kvp, det):
-        return table[fl][str(int(kvp))][det]
-
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), sharey=True)
-    cmap = plt.cm.viridis(np.linspace(0.15, 0.85, len(filters)))
-    allv = [cnr(fl, k, det) for fl in filters for k in kvps for det in ("EID", "PCD")]
-    ymax = max(allv) * 1.15
-    for ax, det in zip(axes, ("EID", "PCD")):
-        for fl, col in zip(filters, cmap):
-            ax.plot(kvps, [cnr(fl, k, det) for k in kvps], "o-",
-                    color=col, ms=5, lw=1.6, label=fl.replace("Al", "Al "))
-        ax.set_xlabel("tube voltage [kVp]")
-        ax.set_title(f"{det} - iron CNR vs tube voltage", fontsize=14)
-        ax.set_xticks(kvps)
-        ax.set_ylim(0, ymax)
-    axes[0].set_ylabel("iron CNR (ideal observer)")
-    axes[0].legend(title="added Al filter", fontsize=11, title_fontsize=11,
-                   loc="upper right")
-
-    # mark the current optimum (70 kVp / Al 1.0) on the PCD panel
-    cval = cnr(opt_filter, opt_kvp, "PCD")
-    axes[1].scatter([opt_kvp], [cval], s=150, facecolors="none",
-                    edgecolors=OPT_C, linewidths=2.2, zorder=5)
-    axes[1].annotate(f"optimum\n{opt_lab}", xy=(opt_kvp, cval),
-                     xytext=(108, cval - 0.02 * ymax), fontsize=11, color=OPT_C,
-                     ha="center", va="center",
-                     arrowprops=dict(arrowstyle="->", color=OPT_C, lw=1.2))
-    fig.suptitle("Spectral shaping sweep: tube voltage x Al filtration (ideal observer)",
-                 fontsize=13, y=1.0)
-    fig.tight_layout()
+    kvps = sorted(float(k) for k in table[filters[0]])
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_W, 2.6), sharey=True,
+                             gridspec_kw=dict(wspace=0.06))
+    cmap = plt.cm.viridis(np.linspace(0.0, 0.8, len(filters)))
+    for ax, det, t in zip(axes, ("EID", "PCD"), "ab"):
+        for fl, col, mk in zip(filters, cmap, "os^D"):
+            ax.plot(kvps, [table[fl][str(int(k))][det] for k in kvps], mk + "-",
+                    color=col, ms=3.2, lw=1.2, label=fl.replace("Al", "") + " mm Al")
+        ax.set_xlabel("tube voltage [kVp]"); ax.set_xticks(kvps); ax.set_ylim(0, 0.33)
+        ax.set_title(f"({t}) {det}", loc="left")
+    axes[0].set_ylabel("ideal-observer CNR per ray")
+    axes[0].legend(title="added filter", title_fontsize=8.5, ncol=2, loc="lower left")
+    v = table[ofl][str(int(okv))]["PCD"]
+    axes[1].annotate("optimum: 70 kVp, 1 mm Al", xy=(okv + 0.6, v + 0.004), xytext=(80, v + 0.027),
+                     fontsize=9, color=PCD_C, va="center",
+                     arrowprops=dict(arrowstyle="->", color=PCD_C, lw=1.0))
     _save(fig, "fig_spectral")
-    return cval
+    return v
 
 
-# ============================================================================
-# FIGURE 7 -- PCD/EID CNR ratio across configs, optimum vs baseline
-# ============================================================================
-def _ratio_by_config(data, cfgkey, dose="high"):
-    rows = _bone_off(data["rows"])
+def pcd_gain():
+    """PCD/EID CNR ratio per spectrum, high dose, bone off. Uses the voxel noise of the one
+    scan: same resolution in both detectors, and far more samples than the object noise."""
     out = {}
-    for r in rows:
-        if r["dose"] != dose:
-            continue
-        # aggregate across densities (Study A has 3): average CNR per config/detector
-        out.setdefault((r[cfgkey], r["detector"]), []).append(r["cnr"])
-    cfgs = sorted({k[0] for k in out})
-    ratios = {}
-    for cfg in cfgs:
-        e = out.get((cfg, "EID")); p = out.get((cfg, "PCD"))
-        if e and p:
-            ratios[cfg] = np.mean(p) / np.mean(e)
-    return ratios
+    for n in ("optimum", "baseline"):
+        for st in "ab":
+            q = {}
+            for r in _bone_off(_load(f"{SCAN}/study_{st}_{n}.json")["rows"]):
+                if r["dose"] == "high":
+                    q.setdefault((r["config"], r["cell_density"]), {})[r["detector"]] = r["cnr_diff"]
+            v = [d["PCD"] / d["EID"] for d in q.values()]
+            out[(st, n)] = (np.mean(v), min(v), max(v))
+    return out
 
 
-def fig_eid_vs_pcd():
-    aopt = _load(f"{DET}/study_a_optimum.json")
-    abas = _load(f"{DET}/study_a_baseline.json")
-    bopt = _load(f"{DET}/study_b_optimum.json")
-    bbas = _load(f"{DET}/study_b_baseline.json")
-    opt_lab = _spec_label(aopt["spectrum"]["kvp"], aopt["spectrum"]["filters"])
-    bas_lab = _spec_label(abas["spectrum"]["kvp"], abas["spectrum"]["filters"])
+# ============================================================================
+# FIGURE -- 3D rabbit: EID, PCD, iron-only (slices saved by scripts/run_e5_3d.py)
+# ============================================================================
+def fig_3d(label="3e8"):
+    d = np.load(str(REPO / "results" / "3d" / f"e5_slices_{label}.npz"))
+    ol = d["outline"]; ys, xs = np.nonzero(d["eid"] > 0.3 * float(d["water_eid"]))
+    y0, x0 = [int(v) for v in np.argwhere(ol).mean(0)]
+    h = 46                                                       # half crop [voxels]
+    ext = (x0 - h, x0 + h, y0 + h - 18, y0 - h - 18)
+    fig, ax = plt.subplots(1, 3, figsize=(TEXT_W, 2.45), gridspec_kw=dict(
+        wspace=0.04, left=0.005, right=0.90, top=0.90, bottom=0.01))
+    for a, k, t in ((ax[0], "eid", "(a) EID"), (ax[1], "pcd", "(b) PCD")):
+        hu = 1000.0 * (d[k] / float(d["water_" + k]) - 1.0)
+        a.imshow(hu, cmap="gray", vmin=-300, vmax=400)
+        a.contour(ol_fill(ol), levels=[0.5], colors="#ffd23b", linewidths=1.0)
+        a.set_title(t, loc="left")
+    im = ax[2].imshow(d["iron_hu"], cmap="magma", vmin=0, vmax=20)
+    ax[2].contour(ol_fill(ol), levels=[0.5], colors="#56B4E9", linewidths=1.0)
+    ax[2].set_title("(c) PCD, iron only", loc="left")
+    for a in ax:
+        a.set_xlim(ext[0], ext[1]); a.set_ylim(ext[2], ext[3]); a.axis("off")
+    n = 20.0 / float(d["voxel_mm"])
+    ax[0].plot([ext[0] + 5, ext[0] + 5 + n], [ext[2] - 5] * 2, color="w", lw=2)
+    ax[0].text(ext[0] + 5 + n / 2, ext[2] - 8, "2 cm", color="w", ha="center", va="bottom", fontsize=8.5)
+    cax = fig.add_axes([0.915, 0.10, 0.015, 0.72])
+    fig.colorbar(im, cax=cax, ticks=[0, 5, 10, 15, 20]).set_label("iron signal [HU]")
+    _save(fig, "fig_3d")
 
-    ra_o = _ratio_by_config(aopt, "config")
-    ra_b = _ratio_by_config(abas, "config")
-    rb_o = _ratio_by_config(bopt, "config")
-    rb_b = _ratio_by_config(bbas, "config")
 
-    cfgs = list(ra_o.keys()) + list(rb_o.keys())
-    x = np.arange(len(cfgs))
-    opt_vals = [ra_o.get(c, rb_o.get(c)) for c in cfgs]
-    bas_vals = [ra_b.get(c, rb_b.get(c)) for c in cfgs]
-
-    fig, ax = plt.subplots(figsize=(8.4, 3.9))
-    wd = 0.4
-    ax.bar(x - wd / 2, opt_vals, wd, color=OPT_C, label=f"optimum ({opt_lab})")
-    ax.bar(x + wd / 2, bas_vals, wd, color=BASE_C, label=f"baseline ({bas_lab})")
-    ax.axhline(1.0, color="#333", lw=1.0, ls="--")
-    ax.text(len(cfgs) - 0.5, 1.0, " PCD = EID", fontsize=11, va="bottom", ha="right",
-            color="#333")
-
-    # Headroom so the section labels sit in a clear band above every bar and the
-    # (now larger) legend drops just below that band without colliding.
-    top = max(v for v in opt_vals + bas_vals if v is not None) * 1.20
-    ax.set_ylim(top=top)
-
-    nA = len(ra_o)
-    ax.axvline(nA - 0.5, color="#ccc", lw=1.0)
-    ax.text((nA - 1) / 2, top * 0.98, "Study A", ha="center",
-            va="top", fontsize=12, color="#555")
-    ax.text((nA + len(cfgs) - 1) / 2, top * 0.98, "Study B", ha="center",
-            va="top", fontsize=12, color="#555")
-
-    ax.set_xticks(x)
-    ax.set_xticklabels([c.replace("_", " ") for c in cfgs], rotation=40, ha="right",
-                       fontsize=10)
-    ax.set_ylabel("PCD / EID CNR ratio")
-    ax.set_title("Photon-counting CNR gain over energy-integrating (bone off, high dose)",
-                 fontsize=13)
-    ax.legend(fontsize=11, loc="upper right", bbox_to_anchor=(1.0, 0.88))
-    _save(fig, "fig_eid_vs_pcd")
-
-    allr = [v for v in opt_vals if v is not None]
-    return float(np.mean(allr))
+def ol_fill(outline):
+    from scipy.ndimage import binary_fill_holes
+    return binary_fill_holes(outline).astype(float)
 
 
 # ============================================================================
@@ -539,11 +392,11 @@ def tab_loading_density():
     lines = []
     for lab, form, pg0, pg24 in CELLULAR_LOADING:
         fshort = "I" if form == "SPION_I" else "II"
-        cfg = lab.replace("_", r"\_")
+        cfg = lab.replace("_", "-")
         for tp, pg in ((r"0\,h", pg0), (r"24\,h", pg24)):
             cells = " & ".join(f"{cfe_from_loading(pg, CELL_DENSITY_LEVELS[dk]):.2f}"
                                for dk, _ in dens)
-            lines.append(rf"{cfg} ({tp}) & {fshort} & {pg:.2f} & {cells} \\")
+            lines.append(rf"{cfg}, {tp} & {fshort} & {pg:.2f} & {cells} \\")
     header = r"""\begin{tabular}{@{}llccccc@{}}
 \toprule
  & & & \multicolumn{3}{c}{$c_{\mathrm{Fe}}$ [mg/ml] at cell density} \\
@@ -556,107 +409,72 @@ Configuration & Formulation & pg\,Fe/cell & """ + " & ".join(d[1] for d in dens)
     _write_tex("tab_loading_density", header)
 
 
-def _thr_fmt(v):
-    return "--" if v is None else f"{v:.2f}"
+def _limit(rows, det, dose, bone, rose):
+    """c_Fe where the object CNR reaches rose: rose * object noise / (HU per mg Fe/ml)."""
+    q = [r for r in rows if r["detector"] == det and r["dose"] == dose and r["with_bone"] == bone]
+    slope = np.polyfit([r["c_fe"] for r in q], [r["delta_hu_noisefree"] for r in q], 1)[0]
+    return rose * np.mean([r["noise_obj"] for r in q]) / slope
 
 
 def tab_thresholds():
-    aopt_j = _load(f"{DET}/study_a_optimum.json")
-    abas_j = _load(f"{DET}/study_a_baseline.json")
-    aopt = aopt_j["thresholds_rose5"]
-    abas = abas_j["thresholds_rose5"]
-    opt_lab = _spec_label(aopt_j["spectrum"]["kvp"], aopt_j["spectrum"]["filters"]).replace(" ", "")
-    bas_lab = _spec_label(abas_j["spectrum"]["kvp"], abas_j["spectrum"]["filters"]).replace(" ", "")
-    dens = [("1e8", r"$10^{8}$"), ("3e8", r"$3{\times}10^{8}$"), ("1e9", r"$10^{9}$")]
+    R = {n: _load(f"{SCAN}/study_a_{n}.json")["rows"] for n in ("optimum", "baseline")}
     lines = []
-    for det in ("EID", "PCD"):
-        for dk, dlab in dens:
-            row = [dlab]
-            for spname, table in (("opt", aopt), ("base", abas)):
-                for dose in ("low", "high"):
-                    key = f"{det}_{dk}_{dose}_False"
-                    row.append(_thr_fmt(table.get(key)))
-            lines.append(f"{det} & " + " & ".join(row) + r" \\")
-        if det == "EID":
-            lines.append(r"\midrule")
+    for bone in (False, True):
+        for det in ("EID", "PCD"):
+            v = [f"{_limit(R[n], det, dose, bone, 5.0):.2f}"
+                 for n in ("optimum", "baseline") for dose in ("low", "high")]
+            lines.append(f"{det} & {'on' if bone else 'off'} & " + " & ".join(v) + r" \\")
     body = r"""\begin{tabular}{@{}llcccc@{}}
 \toprule
- & & \multicolumn{2}{c}{Optimum (""" + opt_lab + r""")} & \multicolumn{2}{c}{Baseline (""" + bas_lab + r""")} \\
+ & & \multicolumn{2}{c}{Optimum (70 kVp, 1 mm Al)} & \multicolumn{2}{c}{Baseline (90 kVp, 2.5 mm Al)} \\
 \cmidrule(lr){3-4}\cmidrule(l){5-6}
-Detector & Cell density & low dose & high dose & low dose & high dose \\
+Detector & Bone & low dose & high dose & low dose & high dose \\
 \midrule
 """ + "\n".join(lines) + r"""
 \bottomrule
-\end{tabular}
-% Lowest detectable $c_{\mathrm{Fe}}$ [mg/ml] at Rose CNR $\geq 5$; bone off. -- = not reached in swept range."""
+\end{tabular}"""
     _write_tex("tab_thresholds", body)
 
 
 def tab_cnr():
-    aopt_j = _load(f"{DET}/study_a_optimum.json")
-    abas_j = _load(f"{DET}/study_a_baseline.json")
-    aopt = _bone_off(aopt_j["rows"])
-    abas = _bone_off(abas_j["rows"])
-    opt_lab = _spec_label(aopt_j["spectrum"]["kvp"], aopt_j["spectrum"]["filters"]).replace(" ", "")
-    bas_lab = _spec_label(abas_j["spectrum"]["kvp"], abas_j["spectrum"]["filters"]).replace(" ", "")
+    """Object CNR per loading at 10^9 cells/cm^3, high dose, bone off and on (optimum)."""
+    ro = _load(f"{SCAN}/study_a_optimum.json")["rows"]
+    rb = _load(f"{SCAN}/study_a_baseline.json")["rows"]
 
-    def cnr_for(rows, cfg, det):
-        vals = [r["cnr"] for r in rows if r["config"] == cfg and r["detector"] == det
-                and r["dose"] == "high" and r["cell_density"] == "1e9"]
-        return np.mean(vals) if vals else float("nan")
-
-    configs = []
-    for lab, form, pg0, pg24 in CELLULAR_LOADING:
-        for tp in ("0h", "24h"):
-            configs.append(f"{lab}_{tp}")
-
+    def g(rows, cfg, det, bone=False):
+        return next(r["cnr_obj"] for r in rows if r["config"] == cfg and r["detector"] == det
+                    and r["dose"] == "high" and r["cell_density"] == "1e9" and r["with_bone"] == bone)
     lines = []
-    for cfg in configs:
-        eo = cnr_for(aopt, cfg, "EID"); po = cnr_for(aopt, cfg, "PCD")
-        eb = cnr_for(abas, cfg, "EID"); pb = cnr_for(abas, cfg, "PCD")
-        ratio = po / eo if eo else float("nan")
-        lines.append(rf"{cfg.replace('_',' ')} & {eo:.1f} & {po:.1f} & {ratio:.2f} & "
-                     rf"{eb:.1f} & {pb:.1f} \\")
-    body = r"""\begin{tabular}{@{}lccccc@{}}
+    for lab, _form, pg0, pg24 in CELLULAR_LOADING:
+        for t, pg in (("0h", pg0), ("24h", pg24)):
+            c = f"{lab}_{t}"
+            v = [g(ro, c, "EID"), g(ro, c, "PCD"), g(ro, c, "EID", True), g(ro, c, "PCD", True),
+                 g(rb, c, "EID"), g(rb, c, "PCD")]
+            lines.append(f"{lab.replace('_', '-')}, {t[:-1]}\\,h & {pg:.2f} & "
+                         + " & ".join(f"{x:.1f}" for x in v) + r" \\")
+    body = r"""\begin{tabular}{@{}lccccccc@{}}
 \toprule
- & \multicolumn{3}{c}{Optimum (""" + opt_lab + r""")} & \multicolumn{2}{c}{Baseline (""" + bas_lab + r""")} \\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
-Configuration & EID & PCD & PCD/EID & EID & PCD \\
+ & & \multicolumn{2}{c}{Optimum} & \multicolumn{2}{c}{Optimum, bone on} & \multicolumn{2}{c}{Baseline} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Configuration & $c_{\mathrm{Fe}}$ [mg/ml] & EID & PCD & EID & PCD & EID & PCD \\
 \midrule
 """ + "\n".join(lines) + r"""
 \bottomrule
-\end{tabular}
-% Study A CNR at cell density $10^9$/cm$^3$, high dose, bone off."""
+\end{tabular}"""
     _write_tex("tab_cnr", body)
 
 
 # ============================================================================
 def main():
-    print("=== data-driven figures + tables (JSON only) ===")
-    h1 = None
-    h3 = fig_studyA_cnr()
-    h5 = fig_studyB()
-    h6 = fig_spectral()
-    h7 = fig_eid_vs_pcd()
-    tab_composition()
-    tab_loading_density()
-    tab_thresholds()
-    tab_cnr()
-
-    print("=== live-CONRAD figures (physics + recon) ===")
-    try:
-        h1 = fig_physics()
-        fig_phantom_recon()
-        fig_density_montage()
-    except Exception as e:
-        print(f"[warn] live-CONRAD figures skipped: {e!r}")
-
-    print("\n=== HEADLINE NUMBERS ===")
-    if h1: print(f"  fig_physics:    1 mg Fe/ml -> {h1:.1f} dHU @ 60 keV mono")
-    print(f"  fig_studyA_cnr: peak PCD CNR (high dose) = {h3:.1f}")
-    print(f"  fig_studyB:     peak PCD CNR (optimum, high dose) = {h5:.1f}")
-    if h6: print(f"  fig_spectral:   optimum PCD ideal-observer CNR = {h6:.3f}")
-    print(f"  fig_eid_vs_pcd: mean PCD/EID ratio (optimum) = {h7:.2f}x")
+    fig_cnr()
+    fig_spectral()
+    print("PCD/EID gain (mean, min, max):", pcd_gain())
+    tab_composition(); tab_loading_density(); tab_thresholds(); tab_cnr()
+    if os.path.exists(str(REPO / "results" / "3d" / "e5_slices_3e8.npz")):
+        fig_3d()
+    conrad_backend.setup()                      # live CONRAD from here on
+    fig_physics()
+    fig_recon()
 
 
 if __name__ == "__main__":
