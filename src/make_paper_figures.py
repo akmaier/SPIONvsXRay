@@ -47,19 +47,33 @@ for d in (FIGDIR, DASHDIR, TABDIR):
 # ----------------------------------------------------------------------------
 plt.rcParams.update({
     # Figures are drawn at their printed size, so these are real point sizes on paper.
-    "font.size": 9, "font.family": "sans-serif",
-    "axes.labelsize": 9.5, "axes.titlesize": 9.5,
-    "xtick.labelsize": 8.5, "ytick.labelsize": 8.5, "legend.fontsize": 8.5,
+    # Text matches the manuscript: Computer Modern at 10 pt (spie.cls, 10pt body).
+    "font.size": 10, "font.family": "serif", "font.serif": ["cmr10", "Computer Modern Roman"],
+    "mathtext.fontset": "cm", "axes.formatter.use_mathtext": True, "axes.unicode_minus": False,
+    "axes.labelsize": 10, "axes.titlesize": 10,
+    "xtick.labelsize": 10, "ytick.labelsize": 10, "legend.fontsize": 10, "legend.title_fontsize": 10,
     "axes.grid": True, "grid.alpha": 0.3, "grid.linewidth": 0.5,
     "axes.spines.top": False, "axes.spines.right": False,
     "figure.dpi": 150, "savefig.bbox": "tight", "savefig.pad_inches": 0.02, "savefig.dpi": 300,
     "legend.frameon": False, "axes.linewidth": 0.8, "legend.handlelength": 1.6,
+    "pdf.fonttype": 42,
 })
-EID_C = "#0072B2"      # blue   (Okabe-Ito) - energy-integrating
-PCD_C = "#D55E00"      # vermilion            - photon-counting
-OPT_C = "#009E73"      # green  - optimum spectrum
-BASE_C = "#999999"     # grey   - baseline spectrum
-ROSE_C = "#CC79A7"     # reddish-purple - Rose threshold
+FS = 10                # the one text size used for every label, legend and annotation
+# Colours: FAU / Technische Fakultaet palette as used by the PRL website and agent-m (look.css).
+FAU_BLUE = "#04316a"   # FAU blue
+FAU_DARK = "#041e42"   # FAU dark blue
+TF_METAL = "#8c9fb1"   # TechFak metallic
+BLUE_62 = "#627ea2"    # FAU blue, 62 %
+FAU_RED = "#c50f3c"    # FAU red (website)
+FAU_GREEN = "#7bb725"  # green (website)
+FAU_CYAN = "#18b4f1"   # light blue (website)
+FAU_YELLOW = "#fdb735" # yellow (website)
+MUTED = "#5b6b7d"      # muted text/grey (agent-m)
+EID_C = FAU_BLUE       # energy-integrating
+PCD_C = FAU_RED        # photon-counting
+OPT_C = FAU_GREEN      # optimum spectrum
+BASE_C = TF_METAL      # baseline spectrum
+ROSE_C = FAU_CYAN      # Rose threshold
 
 
 def _save(fig, name, png=True):
@@ -120,7 +134,7 @@ def fig_physics():
 
     # (a) attenuation + spectra
     ax = fig.add_subplot(gs[0])
-    ax.plot(E, mu_soft, color="#444", lw=2, label="soft tissue")
+    ax.plot(E, mu_soft, color=MUTED, lw=2, label="soft tissue")
     ax.plot(E, mu_tumor1, color=PCD_C, lw=2.0, ls=":", label=r"tumor, 1 mg Fe/ml")
     ax.plot(E, mu_tumor10, color=PCD_C, lw=1.8, ls="--", label=r"tumor, 10 mg Fe/ml")
     ax.set_xlabel("energy [keV]")
@@ -140,20 +154,20 @@ def fig_physics():
     axr.set_ylim(0, 2.0); axr.set_yticks([0, 0.5, 1.0])
     axr.spines["top"].set_visible(False)
     h = ax.get_legend_handles_labels(); hr = axr.get_legend_handles_labels()
-    axr.legend(h[0] + hr[0], h[1] + hr[1], loc="upper right", fontsize=8, labelspacing=0.25,
+    axr.legend(h[0] + hr[0], h[1] + hr[1], loc="upper right", fontsize=FS, labelspacing=0.25,
                borderaxespad=0.0)
 
     # (b) mono dHU vs c_Fe at 3 mono energies
     axb = fig.add_subplot(gs[1])
     cfe = np.linspace(0, 10, 60)
-    for Emono, col in ((40.0, "#56B4E9"), (60.0, EID_C), (80.0, "#004C6D")):
+    for Emono, col in ((40.0, FAU_CYAN), (60.0, BLUE_62), (80.0, FAU_DARK)):
         mu_w = float(materials.linear_attenuation_soft(np.array([Emono]))[0])
         oxm = float(materials.oxide_contrast_massatten(np.array([Emono]))[0])
         dHU = 1000.0 * (1e-3 * cfe * oxm) / mu_w
         axb.plot(cfe, dHU, color=col, lw=1.8, label=f"{Emono:.0f} keV")
     axb.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg Fe/ml]")
     axb.set_ylabel(r"iron contrast $\Delta$HU")
-    axb.legend(title="energy", title_fontsize=8.5)
+    axb.legend(title="energy", title_fontsize=FS)
     axb.set_title("(b) Monoenergetic contrast", loc="left")
 
     _save(fig, "fig_physics")
@@ -218,17 +232,17 @@ def fig_recon():
                 h = 84.0 / sp
                 a.set_xlim(c - h, c + h); a.set_ylim(c + h, c - h); a.axis("off")
                 if i == 0:
-                    a.set_title(title, fontsize=9)
+                    a.set_title(title, fontsize=FS)
                 if jj == 0:
                     a.text(-0.06, 0.5, det, transform=a.transAxes, rotation=90,
-                           va="center", ha="center", fontsize=10, fontweight="bold")
+                           va="center", ha="center", fontsize=FS, fontweight="bold")
                 if i == 0 and jj == 2:
                     for ins in inserts:
                         if ins.get("c_fe", 0) and ins["c_fe"] > 0:
                             cx, cy = ins["center_mm"]
                             k = 0.65                     # label inside the ring
                             a.text(k * cx / sp + c, k * cy / sp + c, f"{ins['c_fe']:.1f}",
-                                   color="#ffd23b", fontsize=7.5, ha="center", va="center",
+                                   color=FAU_YELLOW, fontsize=FS, ha="center", va="center",
                                    path_effects=[patheffects.withStroke(linewidth=1.2, foreground="black")])
     cax = fig.add_axes([0.915, 0.12, 0.015, 0.66])
     fig.colorbar(im, cax=cax).set_label("HU")
@@ -261,10 +275,10 @@ def fig_cnr():
     # reference dose: 6 mg of whole particles in the tumor -> iron via the coating fraction
     c_np = DELIVERED_AT_10_MG / TUMOR_VOLUME_CM3
     ref = sorted(c_np * FE_FRACTION * (1 - p) for p in PAA_MASS_FRAC_BY_FORMULATION.values())
-    a.axvspan(*ref, color="#444", alpha=0.18, lw=0, zorder=0)
-    a.text(0.32, 120, "reference dose", rotation=90, fontsize=8, ha="right", va="top",
-           color="#444")
-    a.text(9.5, 5.3, "Rose CNR = 5", color="#A0527D", fontsize=8.5, ha="right", va="bottom")
+    a.axvspan(*ref, color=MUTED, alpha=0.18, lw=0, zorder=0)
+    a.text(0.32, 120, "reference dose", rotation=90, fontsize=FS, ha="right", va="top",
+           color=MUTED)
+    a.text(9.5, 5.3, "Rose CNR = 5", color=ROSE_C, fontsize=FS, ha="right", va="bottom")
     a.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg Fe/ml]")
     a.set_ylabel("object CNR (one scan)")
     a.set_title("(a) Study A: cellular uptake", loc="left")
@@ -289,7 +303,7 @@ def fig_spectral():
     kvps = sorted(float(k) for k in table[filters[0]])
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_W, 2.6), sharey=True,
                              gridspec_kw=dict(wspace=0.06))
-    cmap = plt.cm.viridis(np.linspace(0.0, 0.8, len(filters)))
+    cmap = [FAU_BLUE, FAU_RED, FAU_GREEN, FAU_CYAN, FAU_YELLOW, TF_METAL][:len(filters)]
     for ax, det, t in zip(axes, ("EID", "PCD"), "ab"):
         for fl, col, mk in zip(filters, cmap, "os^D"):
             ax.plot(kvps, [table[fl][str(int(k))][det] for k in kvps], mk + "-",
@@ -297,10 +311,10 @@ def fig_spectral():
         ax.set_xlabel("tube voltage [kVp]"); ax.set_xticks(kvps); ax.set_ylim(0, 0.33)
         ax.set_title(f"({t}) {det}", loc="left")
     axes[0].set_ylabel("ideal-observer CNR per ray")
-    axes[0].legend(title="added filter", title_fontsize=8.5, ncol=2, loc="lower left")
+    axes[0].legend(title="added filter", title_fontsize=FS, ncol=2, loc="lower left")
     v = table[ofl][str(int(okv))]["PCD"]
     axes[1].annotate("optimum: 70 kVp, 1 mm Al", xy=(okv + 0.6, v + 0.004), xytext=(80, v + 0.027),
-                     fontsize=9, color=PCD_C, va="center",
+                     fontsize=FS, color=PCD_C, va="center",
                      arrowprops=dict(arrowstyle="->", color=PCD_C, lw=1.0))
     _save(fig, "fig_spectral")
     return v
@@ -335,16 +349,16 @@ def fig_3d(label="3e8"):
     for a, k, t in ((ax[0], "eid", "(a) EID"), (ax[1], "pcd", "(b) PCD")):
         hu = 1000.0 * (d[k] / float(d["water_" + k]) - 1.0)
         a.imshow(hu, cmap="gray", vmin=-300, vmax=400)
-        a.contour(ol_fill(ol), levels=[0.5], colors="#ffd23b", linewidths=1.0)
+        a.contour(ol_fill(ol), levels=[0.5], colors=FAU_YELLOW, linewidths=1.0)
         a.set_title(t, loc="left")
     im = ax[2].imshow(d["iron_hu"], cmap="magma", vmin=0, vmax=20)
-    ax[2].contour(ol_fill(ol), levels=[0.5], colors="#56B4E9", linewidths=1.0)
+    ax[2].contour(ol_fill(ol), levels=[0.5], colors=FAU_CYAN, linewidths=1.0)
     ax[2].set_title("(c) PCD, iron only", loc="left")
     for a in ax:
         a.set_xlim(ext[0], ext[1]); a.set_ylim(ext[2], ext[3]); a.axis("off")
     n = 20.0 / float(d["voxel_mm"])
     ax[0].plot([ext[0] + 5, ext[0] + 5 + n], [ext[2] - 5] * 2, color="w", lw=2)
-    ax[0].text(ext[0] + 5 + n / 2, ext[2] - 8, "2 cm", color="w", ha="center", va="bottom", fontsize=8.5)
+    ax[0].text(ext[0] + 5 + n / 2, ext[2] - 8, "2 cm", color="w", ha="center", va="bottom", fontsize=FS)
     cax = fig.add_axes([0.915, 0.10, 0.015, 0.72])
     fig.colorbar(im, cax=cax, ticks=[0, 5, 10, 15, 20]).set_label("iron signal [HU]")
     _save(fig, "fig_3d")
