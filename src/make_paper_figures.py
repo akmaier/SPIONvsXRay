@@ -119,8 +119,8 @@ def fig_physics():
     opt_kvp = float(opt["kvp"]); opt_filters = [tuple(x) for x in opt["filters"]]
     bas = opt["baseline"]
     bas_kvp = float(bas["kvp"]); bas_filters = [tuple(x) for x in bas["filters"]]
-    opt_lab = "70 kVp, 1.0 mm Al (optimum)"
-    bas_lab = "90 kVp, 2.5 mm Al (baseline)"
+    opt_lab = "70 kVp (optimum)"
+    bas_lab = "90 kVp (baseline)"
 
     E70, f70 = spec.conrad_spectrum(opt_kvp)
     f70 = spec.apply_filters(E70, f70, opt_filters)            # current optimum
@@ -153,9 +153,14 @@ def fig_physics():
     axr.set_ylabel("normalized photon flux")
     axr.set_ylim(0, 2.0); axr.set_yticks([0, 0.5, 1.0])
     axr.spines["top"].set_visible(False)
-    h = ax.get_legend_handles_labels(); hr = axr.get_legend_handles_labels()
-    axr.legend(h[0] + hr[0], h[1] + hr[1], loc="upper right", fontsize=FS, labelspacing=0.25,
-               borderaxespad=0.0)
+    # Split the legend into the empty upper band so it clears the curves and spectra:
+    # the three attenuation curves on top, the two spectra just below them.
+    hc = ax.get_legend_handles_labels(); hs = axr.get_legend_handles_labels()
+    leg_c = axr.legend(hc[0], hc[1], loc="upper right", bbox_to_anchor=(1.0, 1.0),
+                       fontsize=FS, labelspacing=0.2, borderaxespad=0.3)
+    axr.add_artist(leg_c)
+    axr.legend(hs[0], hs[1], loc="upper right", bbox_to_anchor=(1.0, 0.66),
+               fontsize=FS, labelspacing=0.2, borderaxespad=0.3)
 
     # (b) mono dHU vs c_Fe at 3 mono energies
     axb = fig.add_subplot(gs[1])
@@ -242,7 +247,7 @@ def fig_recon():
                             cx, cy = ins["center_mm"]
                             k = 0.65                     # label inside the ring
                             a.text(k * cx / sp + c, k * cy / sp + c, f"{ins['c_fe']:.1f}",
-                                   color=FAU_YELLOW, fontsize=FS, ha="center", va="center",
+                                   color=FAU_YELLOW, fontsize=8, ha="center", va="center",
                                    path_effects=[patheffects.withStroke(linewidth=1.2, foreground="black")])
     cax = fig.add_axes([0.915, 0.12, 0.015, 0.66])
     fig.colorbar(im, cax=cax).set_label("HU")
@@ -278,7 +283,7 @@ def fig_cnr():
     a.axvspan(*ref, color=MUTED, alpha=0.18, lw=0, zorder=0)
     a.text(0.32, 120, "reference dose", rotation=90, fontsize=FS, ha="right", va="top",
            color=MUTED)
-    a.text(9.5, 5.3, "Rose CNR = 5", color=ROSE_C, fontsize=FS, ha="right", va="bottom")
+    a.text(6.0, 5.4, "Rose CNR = 5", color=ROSE_C, fontsize=FS, ha="center", va="bottom")
     a.set_xlabel(r"tumor iron $c_{\mathrm{Fe}}$ [mg Fe/ml]")
     a.set_ylabel("object CNR (one scan)")
     a.set_title("(a) Study A: cellular uptake", loc="left")
