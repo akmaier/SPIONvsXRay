@@ -1,0 +1,159 @@
+% SPIONvsXRay poster -- SPIE Medical Imaging (portrait, fits the N. America board <= 112x112 cm).
+% Official FAU beamerposter template (styles/, template-art/) as used by the VesselROVER poster.
+% Dense two-column scientific layout. Build: pdflatex poster.tex
+\documentclass[final,t]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[orientation=portrait,size=custom,width=88.0,height=112.0,scale=1]{beamerposter}
+\usepackage[fontsize=16,fontbaselineskip=19]{styles/beamerfontthemefau}
+\usepackage[institute=Tech]{styles/beamercolorthemefau}
+\usepackage[absolute,overlay]{textpos}
+\usepackage[most]{tcolorbox}
+\usepackage{booktabs,array,qrcode,microtype,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\tikzset{every picture/.style={x=1mm,y=1mm}}
+\setlength{\TPHorizModule}{1mm}\setlength{\TPVertModule}{1mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}\setbeamertemplate{footline}{}
+\setbeamersize{text margin left=0mm,text margin right=0mm}
+
+\definecolor{FAUtf}{HTML}{2F586E}
+\colorlet{Ink}{FAUDarkBlue}
+\colorlet{Muted}{FAUDarkBlue!72}
+\colorlet{Rule}{TechMetallic!55}
+\colorlet{Navy}{FAUBlue}
+\colorlet{Metal}{TechMetallic}
+\definecolor{Iron}{HTML}{c50f3c}        % FAU red == PCD / iron signal
+\definecolor{Rose}{HTML}{18b4f1}        % FAU cyan == Rose threshold
+
+% physical point sizes on the 880 x 1120 mm sheet
+\newcommand{\fsTitle}{\fontsize{50}{58}\selectfont}
+\newcommand{\fsAuth}{\fontsize{30}{37}\selectfont}
+\newcommand{\fsAff}{\fontsize{22}{27}\selectfont}
+\newcommand{\fsHead}{\fontsize{40}{46}\selectfont}
+\newcommand{\fsBody}{\fontsize{30}{39}\selectfont}
+\newcommand{\fsSmall}{\fontsize{25}{32}\selectfont}
+
+% \begin{pblock}{x}{y}{width}{height}{title} -- the official FAU panel
+\newenvironment{pblock}[5]{%
+  \begin{textblock}{#3}(#1,#2)%
+  \begin{tcolorbox}[enhanced,width=#3mm,height=#4mm,title={\strut #5},
+    colback=BaseColorD!70!white,colframe=BaseDarkColor,coltitle=white,coltext=Ink,
+    boxrule=0mm,arc=0mm,outer arc=0mm,titlerule=0mm,
+    left=9mm,right=9mm,top=6mm,bottom=5mm,toptitle=2mm,bottomtitle=2mm,lefttitle=9mm,
+    fonttitle=\fsHead\bfseries,fontupper=\fsBody,
+    before upper={\raggedright\hyphenpenalty=10000\exhyphenpenalty=10000\parskip=3.5mm\parindent=0mm}]%
+}{\end{tcolorbox}\end{textblock}}
+
+\newcommand{\lead}[1]{{\bfseries\color{Navy}#1}}
+\newcommand{\num}[1]{{\bfseries #1}}
+
+\begin{document}
+\begin{frame}[plain]
+\raggedright
+
+% ================================================================ official FAU header
+\begin{textblock}{880}(0,0)%
+\begin{tikzpicture}
+  \clip (0,0) rectangle (880,126);
+  \node[inner sep=0] at (440,24) {\includegraphics[width=880mm]{template-art/Tech/TechTitle.jpg}};
+  \fill[BaseDarkColor,opacity=.80] (0,0) rectangle (880,126);
+  \fill[FAUBlue] (0,0) rectangle (880,4);
+\end{tikzpicture}%
+\end{textblock}
+\begin{textblock}{104}(24,22)\includegraphics[width=104mm]{template-art/FAUWortmarkeWhite.pdf}\end{textblock}
+\begin{textblock}{140}(716,22)\raggedleft\includegraphics[width=140mm]{template-art/Tech/TechKennungWhite.pdf}\end{textblock}
+\begin{textblock}{660}(110,8)\centering\color{white}%
+  {\fsTitle\bfseries Can superparamagnetic iron-oxide nanoparticles\\be seen in C-arm CT?\par}
+  \vspace{3mm}
+  {\fsAff\itshape A simulation study of a C-arm angiography system\par}
+  \vspace{5mm}
+  {\fsAuth A.~Maier\textsuperscript{a}, L.~Heinen\textsuperscript{c}, R.~Tietze\textsuperscript{c}, and S.~Lyer\textsuperscript{b,c}\par}
+  \vspace{4mm}
+  {\fsAff \textsuperscript{a}Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg, Germany\\
+  \textsuperscript{b}Professorship for AI-Controlled Nanomaterials\qquad\textsuperscript{c}Section of Experimental Oncology and Nanomedicine (SEON), Universitätsklinikum Erlangen\\[1mm]
+  Corresponding author: andreas.maier@fau.de\par}
+\end{textblock}
+
+% ================================================================ partner / conference logos (reversed)
+\begin{textblock}{150}(24,86)\includegraphics[height=22mm]{template-art/LME/lme-white.png}\end{textblock}
+\begin{textblock}{200}(656,66)\raggedleft\includegraphics[height=22mm]{template-art/SPIE/SPIE-MI-white.pdf}\end{textblock}
+
+% ================================================================ LEFT COLUMN =====================
+\begin{pblock}{18}{136}{416}{196}{Seeing delivered iron matters}
+Superparamagnetic iron-oxide nanoparticles (SPIONs) drive magnetic drug targeting, hyperthermia and cell tracking. A simple clinical question is often left open: once the particles reach a target, \lead{can the deposited iron be seen in a routine C-arm CT?} The answer matters most for image-guided delivery --- confirming that particles arrived, without a second modality.
+
+We answer it by simulation, from a real magnetite SPION formulation through a full C-arm angiography pipeline, and ask what it takes to cross the detection limit.
+\end{pblock}
+
+\begin{pblock}{18}{344}{416}{356}{Iron contrast lives at low energy}
+Two obstacles make the answer non-obvious. \lead{Amount:} a delivered-mass model (6\,mg of particles in an $8\,\mathrm{cm}^3$ tumor) leaves only \num{0.54\,mg\,Fe/ml} --- about ten times below iodine CT enhancement. \lead{Physics:} iron's K-edge ($7.1\,\mathrm{keV}$) is out of range, so its contrast is purely photoelectric --- strong at low energy, fading fast ($\approx$\,\num{6.7\,HU} per mg\,Fe/ml at $60\,\mathrm{keV}$).
+
+\vspace{3mm}\centering
+\includegraphics[width=\linewidth]{../figures/fig_physics.pdf}
+
+\vspace{3mm}\raggedright{\fsSmall We model the whole particle --- magnetite core $+$ PAA coating, coating fraction from thermogravimetry. Left: attenuation of iron-loaded tumor vs.\ the C-arm spectra. Right: the iron signal is linear in concentration and strongest at low energy.\par}
+\end{pblock}
+
+\begin{pblock}{18}{712}{416}{366}{A soft beam wins: 70 kVp, 1 mm Al}
+Because the contrast is photoelectric, a \lead{soft spectrum} wins. Sweeping tube voltage ($70$--$120\,\mathrm{kVp}$) against added aluminium selects the \lead{softest feasible beam} --- the least filtration maximizes the low-energy iron signal.
+
+\vspace{3mm}\centering
+\includegraphics[width=\linewidth]{../figures/fig_spectral.pdf}
+
+\vspace{3mm}\raggedright{\fsSmall Ideal-observer iron CNR vs.\ tube voltage per aluminium filter; lower kVp and less filtration help. The optimum (\num{70\,kVp\,/\,1\,mm\,Al}, re-optimized photon-counting bins $10/37.5/47.5/70\,\mathrm{keV}$) feeds every downstream experiment, run also at a $90\,\mathrm{kVp}$ baseline.\par}
+\end{pblock}
+
+% ================================================================ RIGHT COLUMN ====================
+\begin{pblock}{446}{136}{416}{300}{Phantom and imaging pipeline}
+A rabbit-scale water phantom carries iron-loaded soft-tissue inserts on a ring (cellular-uptake loading $\times$ tumor cell density $10^{8}$--$10^{9}\,\mathrm{cells/cm}^3$). The CONRAD fan-beam short scan compares an energy-integrating detector (EID) with a photon-counting detector (PCD, post-combination matched filter), water beam-hardening correction always on.
+
+\vspace{2mm}\centering
+\includegraphics[width=0.99\linewidth]{../figures/fig_recon.pdf}
+
+\vspace{1mm}\raggedright{\fsSmall Reconstructed iron window: visibility is driven by \lead{tumor cell density}, not by the detector.\par}
+\end{pblock}
+
+\begin{pblock}{446}{448}{416}{342}{Detectability sits near the limit}
+Object CNR from a single scan crosses the Rose criterion ($\mathrm{CNR}\!\ge\!5$) only at the upper end of realistic loading. At high dose the limit is \num{0.45\,mg\,Fe/ml} (PCD) and \num{0.55} (EID); the reference dose ($0.46$ for SPION\,I) lies right at this boundary.
+
+\vspace{1mm}\centering
+\includegraphics[width=0.99\linewidth]{../figures/fig_cnr.pdf}
+
+\vspace{1mm}
+{\fsSmall\renewcommand{\arraystretch}{1.15}%
+\begin{tabular}{@{}p{206mm}>{\raggedleft\arraybackslash}p{80mm}>{\raggedleft\arraybackslash}p{80mm}@{}}
+\toprule
+Rose limit [mg\,Fe/ml] & EID & PCD\\
+\midrule
+High dose, optimum & 0.55 & \textbf{0.45}\\
+Low dose, optimum  & 1.24 & 0.98\\
+PCD CNR gain vs.\ EID & \multicolumn{2}{r}{$\approx$\,\textbf{1.2$\times$}}\\
+\bottomrule
+\end{tabular}}
+\end{pblock}
+
+\begin{pblock}{446}{802}{416}{168}{Simulated iron stands out in the rabbit}
+\begin{minipage}[t]{150mm}\vspace{1mm}
+A material-separated SPION tumor in the post-mortem RabbitCT volume, reconstructed with cone-beam FDK, confirms the 2-D limit: a positive, linear iron signal (\num{+17/+19\,HU}, EID/PCD) that the PCD localizes while the anatomy cancels.
+\end{minipage}\hfill
+\begin{minipage}[t]{240mm}\vspace{0pt}\centering
+\includegraphics[width=\linewidth]{../figures/fig_3d.pdf}
+\end{minipage}
+\end{pblock}
+
+\begin{pblock}{446}{974}{416}{104}{Takeaways}
+\begin{minipage}[t]{288mm}\vspace{0pt}
+SPIONs are \lead{borderline-visible} in C-arm CT at realistic load. \lead{Cell density} is the dominant factor; a \lead{soft spectrum} the best lever; photon counting adds only $\approx\!1.2\times$. Full pipeline and results are open source.
+\end{minipage}\hfill
+\begin{minipage}[t]{96mm}\vspace{0pt}\centering
+\colorbox{white}{\color{Ink}\qrcode[height=80mm,level=M]{https://github.com/akmaier/SPIONvsXRay}}\\[1mm]
+{\fsSmall\bfseries Code \& paper}
+\end{minipage}
+\end{pblock}
+
+% ================================================================ footer line
+\begin{textblock}{800}(18,1086)\color{Muted}\fontsize{21}{26}\selectfont\textbf{SPIE Medical Imaging 2026}\quad\textbullet\quad Pattern Recognition Lab \& SEON, FAU Erlangen-Nürnberg\quad\textbullet\quad github.com/akmaier/SPIONvsXRay\end{textblock}
+\end{frame}
+\end{document}

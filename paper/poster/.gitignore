@@ -1,0 +1,17 @@
+# LaTeX build artifacts
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# The repo-root .gitignore ignores *.pdf globally; keep the compiled poster and the
+# FAU/Tech/SPIE/LME brand-asset PDFs that the poster needs to build and that GitHub
+# renders in-page.
+!poster.pdf
+!template-art/*.pdf
+!template-art/**/*.pdf
