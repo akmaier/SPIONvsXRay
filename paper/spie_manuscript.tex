@@ -123,7 +123,7 @@ Scans per configuration & $1$ & $1$ \\
 
 \subsection{Detector models}
 \label{sec:detectors}
-We use the same polychromatic forward model for both detectors. At energy $E$, the number of transmitted photons is $N(E)=N_0\,s(E)\,e^{-\tau(E)}$. Here, $s$ denotes the normalized spectrum and $\tau$ the line integral of the attenuation. We assume Poisson noise\cite{Salmon2011,Hormann1993}. The EID sums the photon energies, yielding a signal $S=\sum_E N(E)\,E$ with variance $\sum_E N(E)\,E^2$.
+We use the same polychromatic forward model for both detectors\cite{Maier2018}. At energy $E$, the number of transmitted photons is $N(E)=N_0\,s(E)\,e^{-\tau(E)}$. Here, $s$ denotes the normalized spectrum and $\tau$ the line integral of the attenuation. We assume Poisson noise\cite{Hornegger2016,Salmon2011,Hormann1993}. The EID sums the photon energies, yielding a signal $S=\sum_E N(E)\,E$ with variance $\sum_E N(E)\,E^2$.
 
 The PCD sorts photons into three energy bins. We apply a matched filter, i.e., we sum the bin counts with weights $w_b \propto S_b/V_b$. In this expression, $S_b$ denotes the iron signal and $V_b$ the variance in bin $b$. We then compute one logarithm and apply one water precorrection to the combined spectrum. Combining the counts first avoids an unstable logarithm when very few photons fall into the low-energy bin. A small amount of beam hardening remains. Note that we assume ideal detectors, i.e., we omit charge sharing, pulse pile-up, and electronic noise.
 
@@ -240,7 +240,7 @@ For fresh SPION~I at $3\times10^8\,\mathrm{cells/cm}^3$, the tumor contrast is $
 
 We have shown that SPIONs are at the limit of detectability in C-arm CT. In the 2D phantom, the reference dose reaches the Rose criterion only for SPION~I with the PCD at high dose and without bone. This finding may seem disappointing. Yet, it tells us how much iron we need to deposit in the tumor. At high dose, we need a concentration of about $0.5\,\mathrm{mg\,Fe/ml}$, compared with about $1\,\mathrm{mg\,Fe/ml}$ at low dose. These concentrations can serve as targets for the development of particles and delivery protocols.
 
-The iron concentration in the tumor has the greatest influence on visibility. Furthermore, it depends on both the iron loading per cell and the cell density. In our study, varying the cell density alone changes the concentration by a factor of ten. Optimizing the spectrum and using photon counting have smaller effects, each increasing the CNR by a factor of about $1.2$. Note that we can adjust the tube voltage on existing C-arm systems, whereas photon counting requires new hardware.
+The iron concentration in the tumor has the greatest influence on visibility. Furthermore, it depends on both the iron loading per cell and the cell density. In our study, varying the cell density alone changes the concentration by a factor of ten. Optimizing the spectrum and using photon counting have smaller effects, each increasing the CNR by a factor of about $1.2$. Note that we can adjust the tube voltage on existing C-arm systems, whereas photon counting requires new hardware. Beyond the spectral weighting we use here, the energy bins of a photon-counting detector also support material decomposition, for which learning-based methods\cite{Lu2015,Lu2016} could help to isolate the iron signal from the tissue background.
 
 Our CNR measurements always refer to the whole tumor. At the reference dose, the CNR of a single voxel is below one. Hence, small or irregular iron deposits are more difficult to detect than our results suggest. Moreover, we know the tumor location in our evaluation, which is not always the case in practice.
 
@@ -268,6 +268,8 @@ principles and clinical prospects,'' \emph{Radiology} \textbf{289}(2), 293--312
 \bibitem{Ahmad2017} M.~Ahmad et al., ``Assessment of a photon-counting detector for a dual-energy C-arm angiographic system,'' \emph{Med. Phys.} \textbf{44}(11), 5938--5948 (2017). \href{https://doi.org/10.1002/mp.12517}{doi:10.1002/mp.12517}
 \bibitem{Faby2015} S.~Faby, S.~Kuchenbecker, S.~Sawall, D.~Simons, H.-P.~Schlemmer, M.~Lell, and M.~Kachelrie\ss, ``Performance of today's dual energy CT and future multi energy CT in virtual non-contrast imaging and in iodine quantification: A simulation study,'' \emph{Med. Phys.} \textbf{42}(7), 4349--4366 (2015). \href{https://doi.org/10.1118/1.4922654}{doi:10.1118/1.4922654}
 \bibitem{DeMan2007} B.~De~Man et al., ``CatSim: a new computer assisted tomography simulation environment,'' \emph{Proc. SPIE} \textbf{6510}, 65102G (2007). \href{https://doi.org/10.1117/12.710713}{doi:10.1117/12.710713}
+\bibitem{Lu2015} Y.~Lu, J.~Geret, M.~Unberath, M.~Manhart, Q.~Ren, R.~Fahrig, J.~Hornegger, and A.~Maier, ``Projection-based material decomposition by machine learning using image-based features for computed tomography,'' in \emph{Proc.\ 13th Int.\ Meeting on Fully Three-Dimensional Image Reconstruction in Radiology and Nuclear Medicine (Fully3D)}, 448--451 (2015).
+\bibitem{Lu2016} Y.~Lu, M.~Berger, M.~Manhart, J.-H.~Choi, M.~Hoheisel, M.~Kowarschik, R.~Fahrig, Q.~Ren, J.~Hornegger, and A.~Maier, ``Bridge to real data: Empirical multiple material calibration for learning-based material decomposition,'' in \emph{Proc.\ IEEE Int.\ Symp.\ Biomedical Imaging (ISBI)}, 457--460 (2016). \href{https://doi.org/10.1109/ISBI.2016.7493306}{doi:10.1109/ISBI.2016.7493306}
 \bibitem{Heinen2026} L.~Heinen et al., ``Ultrasound-assisted size tuning of
 polyacrylic acid coated magnetic nanoparticle clusters for biomedical
 applications,'' \emph{Ultrasonics Sonochemistry} \textbf{130}, 107876 (2026).
@@ -275,6 +277,7 @@ applications,'' \emph{Ultrasonics Sonochemistry} \textbf{130}, 107876 (2026).
 \bibitem{Maier2013} A.~Maier et al., ``CONRAD -- a software framework for cone-beam
 imaging in radiology,'' \emph{Medical Physics} \textbf{40}(11), 111914 (2013).
 \href{https://doi.org/10.1118/1.4824926}{doi:10.1118/1.4824926}
+\bibitem{Maier2018} A.~Maier, S.~Steidl, V.~Christlein, and J.~Hornegger (Eds.), \emph{Medical Imaging Systems: An Introductory Guide}, Lecture Notes in Computer Science \textbf{11111}, Springer (2018). \href{https://doi.org/10.1007/978-3-319-96520-8}{doi:10.1007/978-3-319-96520-8}
 \bibitem{Manhart2013} M.~T.~Manhart et al., ``Dynamic Iterative Reconstruction for Interventional 4-D C-Arm CT Perfusion Imaging,'' \emph{IEEE Trans. Med. Imaging} \textbf{32}(7), 1336--1348 (2013). \href{https://doi.org/10.1109/TMI.2013.2257178}{doi:10.1109/TMI.2013.2257178}
 \bibitem{Salmon2011} J.~K.~Salmon et al., ``Parallel random numbers: as easy as
 1,2,3,'' in \emph{Proc. SC'11}, ACM (2011).
@@ -283,6 +286,7 @@ imaging in radiology,'' \emph{Medical Physics} \textbf{40}(11), 111914 (2013).
 generating Poisson random variables,'' \emph{Insurance: Mathematics and Economics}
 \textbf{12}(1), 39--45 (1993).
 \href{https://doi.org/10.1016/0167-6687(93)90997-4}{doi:10.1016/0167-6687(93)90997-4}
+\bibitem{Hornegger2016} J.~Hornegger, A.~Maier, and M.~Kowarschik, ``CT image reconstruction basics,'' in \emph{MR and CT Perfusion and Pharmacokinetic Imaging: Clinical Applications and Theoretical Principles}, 1--9, Wolters Kluwer (2016).
 \bibitem{Tapiovaara1985} M.~J.~Tapiovaara and R.~F.~Wagner, ``SNR and DQE analysis
 of broad spectrum X-ray imaging,'' \emph{Phys. Med. Biol.} \textbf{30}(6), 519--529
 (1985). \href{https://doi.org/10.1088/0031-9155/30/6/002}{doi:10.1088/0031-9155/30/6/002}
